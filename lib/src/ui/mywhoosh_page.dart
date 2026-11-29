@@ -5,12 +5,28 @@ import '../app_state.dart';
 import '../i18n.dart';
 import '../net/mywhoosh_account.dart';
 import '../net/send_target.dart';
+import 'mywhoosh_web_login_page.dart';
 import 'widgets.dart';
 
 /// Demande l'e-mail et le mot de passe MyWhoosh, puis connecte le compte. Renvoie true si c'est bon.
+/// Si MyWhoosh refuse parce que le compte est déjà ouvert ailleurs, on peut passer par son site.
 Future<bool> connectMyWhoosh(BuildContext context, AppState app) async {
-  final ok = await showDialog<bool>(context: context, builder: (_) => _MyWhooshLogin(app: app));
-  return ok == true;
+  final how = await showDialog<String>(context: context, builder: (_) => _MyWhooshLogin(app: app));
+  if (how == 'ok') return true;
+  if (how != 'web' || !context.mounted) return false;
+  return connectMyWhooshWeb(context, app);
+}
+
+/// Connexion par le site MyWhoosh, ouvert dans ShiftLink.
+Future<bool> connectMyWhooshWeb(BuildContext context, AppState app) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final s = await Navigator.of(
+    context,
+  ).push<MyWhooshSession>(MaterialPageRoute(builder: (_) => const MyWhooshWebLoginPage()));
+  if (s == null) return false;
+  await app.connectMyWhooshSession(s);
+  messenger.showSnackBar(SnackBar(content: Text(tr('Compte MyWhoosh connecté'))));
+  return true;
 }
 
 class _MyWhooshLogin extends StatefulWidget {
@@ -27,6 +43,7 @@ class _MyWhooshLoginState extends State<_MyWhooshLogin> {
   bool _busy = false;
   bool _hide = true;
   String? _error;
+  bool _otherDevice = false;
 
   @override
   void dispose() {
@@ -40,15 +57,21 @@ class _MyWhooshLoginState extends State<_MyWhooshLogin> {
     setState(() {
       _busy = true;
       _error = null;
+      _otherDevice = false;
     });
     try {
       await widget.app.connectMyWhoosh(_email.text, _password.text);
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) Navigator.pop(context, 'ok');
     } catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = '$e';
+          _otherDevice = e is MyWhooshException && e.otherDevice;
+          _error = _otherDevice
+              ? tr(
+                  'MyWhoosh n’accepte qu’une connexion à la fois et ton compte est déjà ouvert sur un autre appareil (l’appli MyWhoosh). Deux solutions :\n• « Passer par le site MyWhoosh » ci-dessous : tu te connectes sur le site, sans fermer l’appli.\n• Ou dans l’appli MyWhoosh, déconnecte-toi (Menu › Déconnexion), connecte ShiftLink ici, puis reconnecte l’appli.',
+                )
+              : '$e';
         });
       }
     }
@@ -94,7 +117,15 @@ class _MyWhooshLoginState extends State<_MyWhooshLogin> {
               padding: const EdgeInsets.only(top: 10),
               child: Text(_error!, style: const TextStyle(color: Tones.red)),
             ),
-          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _busy ? null : () => Navigator.pop(context, 'web'),
+              icon: const Icon(Icons.public_rounded),
+              label: Text(tr('Passer par le site MyWhoosh')),
+              style: _otherDevice ? TextButton.styleFrom(textStyle: const TextStyle(fontWeight: FontWeight.w700)) : null,
+            ),
+          ),
           Text(
             tr('MyWhoosh n’a pas d’accès officiel pour les autres applis : ShiftLink utilise celui de l’appli MyWhoosh, qui peut changer.'),
             style: Theme.of(context).textTheme.bodySmall,
@@ -103,7 +134,7 @@ class _MyWhooshLoginState extends State<_MyWhooshLogin> {
       ),
     ),
     actions: [
-      TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: Text(tr('Annuler'))),
+      TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(tr('Annuler'))),
       FilledButton(
         onPressed: _busy ? null : _go,
         child: _busy

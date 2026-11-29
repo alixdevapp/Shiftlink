@@ -1743,4 +1743,13 @@ const Map<String, String> nl = {
   'Zwift Play et Zwift Ride : chaque palette a deux boutons, vers l’intérieur et vers l’extérieur, à régler chacun. Tes réglages actuels valent pour les deux.': 'Zwift Play en Zwift Ride: elke peddel heeft twee knoppen, naar binnen en naar buiten, elk apart in te stellen. Je huidige instellingen gelden voor beide.',
   'Elite Rizer verrouillé (LED rouge) : ShiftLink l’affiche sous le Rizer et ne note plus un refus par seconde dans le journal.': 'Elite Rizer vergrendeld (rode led): ShiftLink toont het onder de Rizer en logt niet meer elke seconde een weigering.',
   'PedalCraft, suffer.online, Kardiacs, Sueur et TrainerKit sont reconnus par leur nom en OpenBikeControl.': 'PedalCraft, suffer.online, Kardiacs, Sueur en TrainerKit worden via OpenBikeControl op naam herkend.',
+  // 2.23.3 : connexion MyWhoosh déjà ouverte ailleurs
+  'Connexion par le site MyWhoosh':
+      'Inloggen via de MyWhoosh-website',
+  'Passer par le site MyWhoosh':
+      'Via de MyWhoosh-website',
+  'MyWhoosh n’accepte qu’une connexion à la fois et ton compte est déjà ouvert sur un autre appareil (l’appli MyWhoosh). Deux solutions :\n• « Passer par le site MyWhoosh » ci-dessous : tu te connectes sur le site, sans fermer l’appli.\n• Ou dans l’appli MyWhoosh, déconnecte-toi (Menu › Déconnexion), connecte ShiftLink ici, puis reconnecte l’appli.':
+      'MyWhoosh staat maar één login tegelijk toe en je account is al open op een ander apparaat (de MyWhoosh-app). Twee oplossingen:\n• „Via de MyWhoosh-website” hieronder: je logt in op de website, zonder de app te sluiten.\n• Of log uit in de MyWhoosh-app (Menu › Uitloggen), verbind ShiftLink hier en log daarna weer in in de app.',
+  'MyWhoosh : si ton compte est déjà ouvert dans l’appli MyWhoosh, ShiftLink essaie une autre connexion, ou passe par le site MyWhoosh sans fermer l’appli.':
+      'MyWhoosh: als je account al open is in de MyWhoosh-app, probeert ShiftLink een andere login of gaat het via de MyWhoosh-website zonder de app te sluiten.',
 };

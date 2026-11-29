@@ -1476,4 +1476,13 @@ const Map<String, String> zh = {
   'Zwift Play et Zwift Ride : chaque palette a deux boutons, vers l’intérieur et vers l’extérieur, à régler chacun. Tes réglages actuels valent pour les deux.': 'Zwift Play 和 Zwift Ride：每个拨片有向内和向外两个按键，可分别设置。你当前的设置对两者都有效。',
   'Elite Rizer verrouillé (LED rouge) : ShiftLink l’affiche sous le Rizer et ne note plus un refus par seconde dans le journal.': 'Elite Rizer 已锁定（红色 LED）：ShiftLink 会在 Rizer 下方显示，并且不再每秒记录一次拒绝。',
   'PedalCraft, suffer.online, Kardiacs, Sueur et TrainerKit sont reconnus par leur nom en OpenBikeControl.': 'PedalCraft、suffer.online、Kardiacs、Sueur 和 TrainerKit 可通过 OpenBikeControl 按名称识别。',
+  // 2.23.3 : connexion MyWhoosh déjà ouverte ailleurs
+  'Connexion par le site MyWhoosh':
+      '通过 MyWhoosh 网站登录',
+  'Passer par le site MyWhoosh':
+      '使用 MyWhoosh 网站',
+  'MyWhoosh n’accepte qu’une connexion à la fois et ton compte est déjà ouvert sur un autre appareil (l’appli MyWhoosh). Deux solutions :\n• « Passer par le site MyWhoosh » ci-dessous : tu te connectes sur le site, sans fermer l’appli.\n• Ou dans l’appli MyWhoosh, déconnecte-toi (Menu › Déconnexion), connecte ShiftLink ici, puis reconnecte l’appli.':
+      'MyWhoosh 同一时间只允许一个登录，而你的账户已在另一台设备（MyWhoosh 应用）上登录。两种办法：\n• 点下方“使用 MyWhoosh 网站”：在网站上登录，无需关闭应用。\n• 或在 MyWhoosh 应用中退出登录（菜单 › 退出），在这里连接 ShiftLink，然后重新登录应用。',
+  'MyWhoosh : si ton compte est déjà ouvert dans l’appli MyWhoosh, ShiftLink essaie une autre connexion, ou passe par le site MyWhoosh sans fermer l’appli.':
+      'MyWhoosh：如果你的账户已在 MyWhoosh 应用中登录，ShiftLink 会尝试另一种登录方式，或通过 MyWhoosh 网站登录而无需关闭应用。',
 };

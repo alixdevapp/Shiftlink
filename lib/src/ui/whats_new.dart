@@ -12,6 +12,7 @@ List<(String, List<(IconData, String)>)> whatsNew() => [
       (Icons.sports_esports_rounded, tr('Zwift Play et Zwift Ride : chaque palette a deux boutons, vers l’intérieur et vers l’extérieur, à régler chacun. Tes réglages actuels valent pour les deux.')),
       (Icons.lock_rounded, tr('Elite Rizer verrouillé (LED rouge) : ShiftLink l’affiche sous le Rizer et ne note plus un refus par seconde dans le journal.')),
       (Icons.apps_rounded, tr('PedalCraft, suffer.online, Kardiacs, Sueur et TrainerKit sont reconnus par leur nom en OpenBikeControl.')),
+      (Icons.login_rounded, tr('MyWhoosh : si ton compte est déjà ouvert dans l’appli MyWhoosh, ShiftLink essaie une autre connexion, ou passe par le site MyWhoosh sans fermer l’appli.')),
     ],
   ),
   (

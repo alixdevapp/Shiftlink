@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,36 @@ void main() {
       throwsA(isA<MyWhooshException>().having((e) => e.needsLogin, 'needsLogin', isTrue)),
     );
     expect(() => MyWhooshAccount.parseLogin({'Success': true, 'AccessToken': ''}), throwsA(isA<MyWhooshException>()));
+    expect(
+      () => MyWhooshAccount.parseLogin({'Success': false, 'Message': 'Invalid credentials'}),
+      throwsA(isA<MyWhooshException>().having((e) => e.message, 'message', contains('Invalid credentials'))),
+    );
+    expect(MyWhooshAccount.parseLogin({'success': true, 'accessToken': 't', 'whooshId': 'w'}).whooshId, 'w');
+  });
+
+  test('MyWhoosh : compte déjà ouvert sur un autre appareil', () {
+    expect(
+      () => MyWhooshAccount.parseLogin({'Success': false, 'Message': 'You are already logged in from another device.'}),
+      throwsA(
+        isA<MyWhooshException>()
+            .having((e) => e.otherDevice, 'otherDevice', isTrue)
+            .having((e) => e.needsLogin, 'needsLogin', isFalse),
+      ),
+    );
+    expect(MyWhooshAccount.loginPlatforms.first, 'Android');
+  });
+
+  test('MyWhoosh : session prise sur le site', () {
+    String b64(String s) => base64Url.encode(utf8.encode(s)).replaceAll('=', '');
+    final jwt = '${b64('{"alg":"HS256"}')}.${b64('{"whooshId":123456789,"exp":1}')}.sig';
+    final s = MyWhooshAccount.sessionFromWeb(jwt)!;
+    expect(s.token, jwt);
+    expect(s.whooshId, '123456789');
+    // Numéro trouvé ailleurs dans la page (JSON échappé).
+    expect(MyWhooshAccount.sessionFromWeb('${b64('{}')}.${b64('{"sub":"x"}')}.s', r'user={\"WhooshId\":\"98765\"}')!.whooshId, '98765');
+    expect(MyWhooshAccount.sessionFromWeb('abc', 'rien')!.whooshId, '');
+    expect(MyWhooshAccount.sessionFromWeb(''), isNull);
+    expect(MyWhooshAccount.sessionFromWeb('null'), isNull);
   });
 
   test('MyWhoosh : liste des sorties, quelle que soit l’enveloppe', () {

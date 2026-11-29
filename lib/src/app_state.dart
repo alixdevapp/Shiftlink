@@ -1711,7 +1711,11 @@ class AppState extends ChangeNotifier {
       device = MyWhooshAccount.newDeviceId();
       await prefs?.setString('mywhooshDevice', device);
     }
-    final s = await MyWhooshAccount.login(email, password, device);
+    await connectMyWhooshSession(await MyWhooshAccount.login(email, password, device));
+  }
+
+  /// Garde la session MyWhoosh (prise avec le mot de passe ou sur le site MyWhoosh).
+  Future<void> connectMyWhooshSession(MyWhooshSession s) async {
     await prefs?.setString('mywhooshSession', s.toJson());
     // Les sorties des 3 derniers jours partent aussi ; les plus anciennes, à la main.
     if (prefs?.getString('mywhooshSince') == null) {

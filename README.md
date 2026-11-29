@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download-APK%202.23.1-2ea44f?style=for-the-badge&logo=android&logoColor=white" alt="Download the ShiftLink APK for Android"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download-APK%202.23.3-2ea44f?style=for-the-badge&logo=android&logoColor=white" alt="Download the ShiftLink APK for Android"></a>
   <img src="https://img.shields.io/badge/Android-8%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Requires Android 8 or later">
   <img src="https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Built with Flutter">
   <img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge" alt="GPL-3.0 open-source license">
@@ -233,7 +233,9 @@ connections screen) or, on older versions, over Link.
   .fit from MyWhoosh, then uploads new ones to Garmin Connect when the app opens
   (older ones manually from "My MyWhoosh rides"). The password is only used to
   log in; only the session is kept on the phone. Private, unofficial MyWhoosh
-  app API: it may change.
+  app API: it may change. MyWhoosh allows only one sign-in per platform: if your
+  account is already open in the MyWhoosh app, ShiftLink tries another sign-in,
+  or you can sign in through the MyWhoosh website without closing the app.
 - Settings > Backup and sharing: file, QR code or text to copy, no account
   needed. Paired devices stay on the phone.
 
