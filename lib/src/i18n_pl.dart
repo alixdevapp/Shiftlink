@@ -1755,4 +1755,13 @@ const Map<String, String> pl = {
   'Zwift Play et Zwift Ride : chaque palette a deux boutons, vers l’intérieur et vers l’extérieur, à régler chacun. Tes réglages actuels valent pour les deux.': 'Zwift Play i Zwift Ride: każda łopatka ma dwa przyciski, do środka i na zewnątrz, każdy ustawiany osobno. Obecne ustawienia obowiązują dla obu.',
   'Elite Rizer verrouillé (LED rouge) : ShiftLink l’affiche sous le Rizer et ne note plus un refus par seconde dans le journal.': 'Elite Rizer zablokowany (czerwona dioda): ShiftLink pokazuje to pod Rizerem i nie zapisuje już odmowy co sekundę.',
   'PedalCraft, suffer.online, Kardiacs, Sueur et TrainerKit sont reconnus par leur nom en OpenBikeControl.': 'PedalCraft, suffer.online, Kardiacs, Sueur i TrainerKit są rozpoznawane po nazwie przez OpenBikeControl.',
+  // 2.23.3 : connexion MyWhoosh déjà ouverte ailleurs
+  'Connexion par le site MyWhoosh':
+      'Logowanie przez stronę MyWhoosh',
+  'Passer par le site MyWhoosh':
+      'Przez stronę MyWhoosh',
+  'MyWhoosh n’accepte qu’une connexion à la fois et ton compte est déjà ouvert sur un autre appareil (l’appli MyWhoosh). Deux solutions :\n• « Passer par le site MyWhoosh » ci-dessous : tu te connectes sur le site, sans fermer l’appli.\n• Ou dans l’appli MyWhoosh, déconnecte-toi (Menu › Déconnexion), connecte ShiftLink ici, puis reconnecte l’appli.':
+      'MyWhoosh pozwala na jedno logowanie naraz, a twoje konto jest już otwarte na innym urządzeniu (aplikacja MyWhoosh). Dwa wyjścia:\n• „Przez stronę MyWhoosh” poniżej: logujesz się na stronie, bez zamykania aplikacji.\n• Albo wyloguj się w aplikacji MyWhoosh (Menu › Wyloguj), połącz tu ShiftLink, a potem zaloguj się ponownie w aplikacji.',
+  'MyWhoosh : si ton compte est déjà ouvert dans l’appli MyWhoosh, ShiftLink essaie une autre connexion, ou passe par le site MyWhoosh sans fermer l’appli.':
+      'MyWhoosh: jeśli twoje konto jest już otwarte w aplikacji MyWhoosh, ShiftLink próbuje innego logowania albo przechodzi przez stronę MyWhoosh bez zamykania aplikacji.',
 };

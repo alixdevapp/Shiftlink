@@ -44,6 +44,9 @@ class MyWhooshException implements Exception {
 
   /// Session expirée ou mot de passe refusé : il faut se reconnecter.
   bool get needsLogin => statusCode == 401;
+
+  /// MyWhoosh n'accepte qu'une connexion à la fois et le compte est déjà ouvert ailleurs.
+  bool get otherDevice => statusCode == 409;
   @override
   String toString() => message;
 }
@@ -64,30 +67,84 @@ class MyWhooshAccount {
     return '${h(0, 4)}-${h(4, 6)}-${h(6, 8)}-${h(8, 10)}-${h(10, 16)}';
   }
 
+  /// Plateformes essayées tour à tour : MyWhoosh ne garde qu'une session par plateforme, et
+  /// celle d'Android est déjà prise si tu roules avec l'appli MyWhoosh sur Android.
+  static const loginPlatforms = ['Android', 'iOS', 'Web'];
+
   static Future<MyWhooshSession> login(String email, String password, String deviceId) async {
-    final res = await _post(loginUrl, null, {
-      'Username': email.trim(),
-      'Password': password,
-      'Platform': 'Android',
-      'Action': 1001,
-      'CorrelationId': newDeviceId(),
-      'DeviceId': deviceId,
-      'Authorization': '',
-    });
-    return parseLogin(res);
+    MyWhooshException? busy;
+    for (final platform in loginPlatforms) {
+      final res = await _post(loginUrl, null, {
+        'Username': email.trim(),
+        'Password': password,
+        'Platform': platform,
+        'Action': 1001,
+        'CorrelationId': newDeviceId(),
+        'DeviceId': deviceId,
+        'Authorization': '',
+      });
+      try {
+        return parseLogin(res);
+      } on MyWhooshException catch (e) {
+        if (!e.otherDevice) rethrow;
+        busy = e;
+      }
+    }
+    throw busy!;
+  }
+
+  /// « You are already logged in from another device. »
+  static bool alreadyLoggedIn(String message) {
+    final m = message.toLowerCase();
+    return m.contains('already logged') || m.contains('another device') || m.contains('other device');
   }
 
   static MyWhooshSession parseLogin(Object? res) {
-    if (res is! Map || res['Success'] != true) {
-      throw const MyWhooshException('MyWhoosh refuse l’e-mail ou le mot de passe', 401);
+    if (res is! Map) throw const MyWhooshException('MyWhoosh : réponse inattendue');
+    final ok = res['Success'] ?? res['success'];
+    if (ok != true && '$ok'.toLowerCase() != 'true') {
+      // On montre la raison donnée par MyWhoosh (ex. « Invalid credentials »).
+      final why = '${res['Message'] ?? res['message'] ?? ''}'.trim();
+      if (alreadyLoggedIn(why)) {
+        throw const MyWhooshException('Ton compte MyWhoosh est déjà ouvert sur un autre appareil', 409);
+      }
+      throw MyWhooshException(
+        why.isEmpty || why == 'null' ? 'MyWhoosh refuse l’e-mail ou le mot de passe' : 'MyWhoosh refuse la connexion : $why',
+        401,
+      );
     }
-    final token = '${res['AccessToken'] ?? ''}';
-    final id = res['WhooshId'];
+    final token = '${res['AccessToken'] ?? res['accessToken'] ?? ''}';
+    final id = res['WhooshId'] ?? res['whooshId'];
     final whooshId = id == null ? '' : '$id';
-    if (token.isEmpty || whooshId.isEmpty || whooshId == 'null') {
+    if (token.isEmpty || token == 'null' || whooshId.isEmpty || whooshId == 'null') {
       throw const MyWhooshException('MyWhoosh : réponse inattendue');
     }
     return MyWhooshSession(token, whooshId);
+  }
+
+  /// Session prise sur le site MyWhoosh (event.mywhoosh.com) : son jeton « webToken » et, si on
+  /// le trouve, ton numéro MyWhoosh (dans le jeton lui-même ou dans [extra], le reste de la page).
+  static MyWhooshSession? sessionFromWeb(String? token, [String extra = '']) {
+    final t = (token ?? '').trim().replaceAll('"', '');
+    if (t.isEmpty || t == 'null') return null;
+    var id = '';
+    final parts = t.split('.');
+    if (parts.length == 3) {
+      try {
+        final payload = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+        id = whooshIdIn(payload) ?? '';
+      } catch (_) {}
+    }
+    if (id.isEmpty) id = whooshIdIn(extra) ?? '';
+    return MyWhooshSession(t, id);
+  }
+
+  /// Cherche « whooshId » (ou « WhooshId », « whoosh_id ») dans un texte JSON, échappé ou non.
+  static String? whooshIdIn(String text) {
+    final m = RegExp(
+      r'''[Ww]hoosh_?[Ii]d\\?["']?\s*[:=]\s*\\?["']?([0-9A-Za-z-]{4,})''',
+    ).firstMatch(text);
+    return m?.group(1);
   }
 
   /// Une page de sorties, la plus récente en premier.
@@ -143,7 +200,7 @@ class MyWhooshAccount {
   /// Le .fit d'origine de la sortie.
   static Future<Uint8List> downloadFit(MyWhooshSession s, MyWhooshActivity a) async {
     if (!a.downloadable) throw const MyWhooshException('Cette sortie MyWhoosh n’a pas de fichier');
-    final res = await _post(downloadUrl, s.token, {'key': s.whooshId, 'fileId': a.fileRef});
+    final res = await _post(downloadUrl, s.token, {if (s.whooshId.isNotEmpty) 'key': s.whooshId, 'fileId': a.fileRef});
     final link = res is Map && res['error'] != true ? '${res['data'] ?? ''}' : '';
     final uri = Uri.tryParse(link);
     if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
@@ -170,7 +227,10 @@ class MyWhooshAccount {
     try {
       final req = await client.postUrl(Uri.parse(url));
       req.followRedirects = false; // le mot de passe ne part que vers cette adresse
-      req.headers.contentType = ContentType.json;
+      // Mêmes en-têtes que les outils qui se connectent bien à MyWhoosh : « application/json » sans
+      // « charset », et pas l'agent « Dart/… » que certains serveurs refusent.
+      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      req.headers.set(HttpHeaders.userAgentHeader, 'Go-http-client/1.1');
       req.headers.set('Accept', 'application/json');
       if (token != null) req.headers.set('Authorization', 'Bearer $token');
       final data = utf8.encode(jsonEncode(body));

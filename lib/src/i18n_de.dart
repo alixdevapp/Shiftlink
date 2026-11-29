@@ -1751,4 +1751,13 @@ const Map<String, String> de = {
   'Zwift Play et Zwift Ride : chaque palette a deux boutons, vers l’intérieur et vers l’extérieur, à régler chacun. Tes réglages actuels valent pour les deux.': 'Zwift Play und Zwift Ride: Jedes Paddle hat zwei Tasten, nach innen und nach außen, jede einzeln belegbar. Deine bisherigen Einstellungen gelten für beide.',
   'Elite Rizer verrouillé (LED rouge) : ShiftLink l’affiche sous le Rizer et ne note plus un refus par seconde dans le journal.': 'Elite Rizer gesperrt (rote LED): ShiftLink zeigt es unter dem Rizer an und protokolliert nicht mehr jede Sekunde eine Ablehnung.',
   'PedalCraft, suffer.online, Kardiacs, Sueur et TrainerKit sont reconnus par leur nom en OpenBikeControl.': 'PedalCraft, suffer.online, Kardiacs, Sueur und TrainerKit werden über OpenBikeControl am Namen erkannt.',
+  // 2.23.3 : connexion MyWhoosh déjà ouverte ailleurs
+  'Connexion par le site MyWhoosh':
+      'Anmeldung über die MyWhoosh-Website',
+  'Passer par le site MyWhoosh':
+      'Über die MyWhoosh-Website',
+  'MyWhoosh n’accepte qu’une connexion à la fois et ton compte est déjà ouvert sur un autre appareil (l’appli MyWhoosh). Deux solutions :\n• « Passer par le site MyWhoosh » ci-dessous : tu te connectes sur le site, sans fermer l’appli.\n• Ou dans l’appli MyWhoosh, déconnecte-toi (Menu › Déconnexion), connecte ShiftLink ici, puis reconnecte l’appli.':
+      'MyWhoosh erlaubt nur eine Anmeldung gleichzeitig, und dein Konto ist schon auf einem anderen Gerät offen (MyWhoosh-App). Zwei Wege:\n• „Über die MyWhoosh-Website“ unten: du meldest dich auf der Website an, ohne die App zu schließen.\n• Oder melde dich in der MyWhoosh-App ab (Menü › Abmelden), verbinde ShiftLink hier und melde die App dann wieder an.',
+  'MyWhoosh : si ton compte est déjà ouvert dans l’appli MyWhoosh, ShiftLink essaie une autre connexion, ou passe par le site MyWhoosh sans fermer l’appli.':
+      'MyWhoosh: Ist dein Konto schon in der MyWhoosh-App offen, versucht ShiftLink eine andere Anmeldung oder geht über die MyWhoosh-Website, ohne die App zu schließen.',
 };

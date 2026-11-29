@@ -1758,4 +1758,13 @@ const Map<String, String> es = {
   'Zwift Play et Zwift Ride : chaque palette a deux boutons, vers l’intérieur et vers l’extérieur, à régler chacun. Tes réglages actuels valent pour les deux.': 'Zwift Play y Zwift Ride: cada paleta tiene dos botones, hacia dentro y hacia fuera, configurables por separado. Tus ajustes actuales valen para ambos.',
   'Elite Rizer verrouillé (LED rouge) : ShiftLink l’affiche sous le Rizer et ne note plus un refus par seconde dans le journal.': 'Elite Rizer bloqueado (LED rojo): ShiftLink lo muestra bajo el Rizer y ya no anota un rechazo cada segundo en el registro.',
   'PedalCraft, suffer.online, Kardiacs, Sueur et TrainerKit sont reconnus par leur nom en OpenBikeControl.': 'PedalCraft, suffer.online, Kardiacs, Sueur y TrainerKit se reconocen por su nombre en OpenBikeControl.',
+  // 2.23.3 : connexion MyWhoosh déjà ouverte ailleurs
+  'Connexion par le site MyWhoosh':
+      'Iniciar sesión en la web de MyWhoosh',
+  'Passer par le site MyWhoosh':
+      'Usar la web de MyWhoosh',
+  'MyWhoosh n’accepte qu’une connexion à la fois et ton compte est déjà ouvert sur un autre appareil (l’appli MyWhoosh). Deux solutions :\n• « Passer par le site MyWhoosh » ci-dessous : tu te connectes sur le site, sans fermer l’appli.\n• Ou dans l’appli MyWhoosh, déconnecte-toi (Menu › Déconnexion), connecte ShiftLink ici, puis reconnecte l’appli.':
+      'MyWhoosh solo permite una sesión a la vez y tu cuenta ya está abierta en otro dispositivo (la app MyWhoosh). Dos soluciones:\n• «Usar la web de MyWhoosh» abajo: inicias sesión en la web, sin cerrar la app.\n• O en la app MyWhoosh, cierra sesión (Menú › Cerrar sesión), conecta ShiftLink aquí y luego vuelve a entrar en la app.',
+  'MyWhoosh : si ton compte est déjà ouvert dans l’appli MyWhoosh, ShiftLink essaie une autre connexion, ou passe par le site MyWhoosh sans fermer l’appli.':
+      'MyWhoosh: si tu cuenta ya está abierta en la app MyWhoosh, ShiftLink prueba otro inicio de sesión o pasa por la web de MyWhoosh sin cerrar la app.',
 };

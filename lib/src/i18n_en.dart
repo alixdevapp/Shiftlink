@@ -1734,4 +1734,13 @@ const Map<String, String> en = {
   'Zwift Play et Zwift Ride : chaque palette a deux boutons, vers l’intérieur et vers l’extérieur, à régler chacun. Tes réglages actuels valent pour les deux.': 'Zwift Play and Zwift Ride: each paddle has two buttons, inward and outward, each one mappable. Your current settings apply to both.',
   'Elite Rizer verrouillé (LED rouge) : ShiftLink l’affiche sous le Rizer et ne note plus un refus par seconde dans le journal.': 'Elite Rizer locked (red LED): ShiftLink shows it under the Rizer and no longer logs a refusal every second.',
   'PedalCraft, suffer.online, Kardiacs, Sueur et TrainerKit sont reconnus par leur nom en OpenBikeControl.': 'PedalCraft, suffer.online, Kardiacs, Sueur and TrainerKit are recognised by name over OpenBikeControl.',
+  // 2.23.3 : connexion MyWhoosh déjà ouverte ailleurs
+  'Connexion par le site MyWhoosh':
+      'Sign in through the MyWhoosh website',
+  'Passer par le site MyWhoosh':
+      'Use the MyWhoosh website',
+  'MyWhoosh n’accepte qu’une connexion à la fois et ton compte est déjà ouvert sur un autre appareil (l’appli MyWhoosh). Deux solutions :\n• « Passer par le site MyWhoosh » ci-dessous : tu te connectes sur le site, sans fermer l’appli.\n• Ou dans l’appli MyWhoosh, déconnecte-toi (Menu › Déconnexion), connecte ShiftLink ici, puis reconnecte l’appli.':
+      'MyWhoosh allows only one sign-in at a time and your account is already open on another device (the MyWhoosh app). Two ways out:\n• “Use the MyWhoosh website” below: you sign in on the website, without closing the app.\n• Or in the MyWhoosh app, log out (Menu › Log out), connect ShiftLink here, then sign the app back in.',
+  'MyWhoosh : si ton compte est déjà ouvert dans l’appli MyWhoosh, ShiftLink essaie une autre connexion, ou passe par le site MyWhoosh sans fermer l’appli.':
+      'MyWhoosh: if your account is already open in the MyWhoosh app, ShiftLink tries another sign-in, or goes through the MyWhoosh website without closing the app.',
 };
