@@ -7,11 +7,52 @@ import '../net/update_check.dart';
 /// Nouveautés par version, la plus récente en premier.
 List<(String, List<(IconData, String)>)> whatsNew() => [
   (
+    '2.31',
+    [
+      (
+        Icons.air_rounded,
+        tr(
+          'Ventilateur KICKR Headwind : choisis le pas des actions « Ventilateur + / − » (5, 10 ou 25 %) dans l’onglet Appareils.',
+        ),
+      ),
+      (
+        Icons.battery_alert_rounded,
+        tr(
+          'Pile des capteurs : la ceinture cardio et les capteurs de cadence et de puissance affichent leur pile, et ShiftLink te prévient quand elle devient faible.',
+        ),
+      ),
+    ],
+  ),
+  (
+    '2.30',
+    [
+      (
+        Icons.bolt_rounded,
+        tr(
+          'MyWhoosh en ERG (connexion OpenBikeControl) : allume « Je roule en ERG » sur l’écran Rouler, et + et − de la manette changent l’intensité au lieu des vitesses.',
+        ),
+      ),
+    ],
+  ),
+  (
+    '2.29',
+    [
+      (
+        Icons.backup_rounded,
+        tr(
+          'Sauvegarde automatique de tout (réglages, cyclistes, séances, parcours, sorties) dans Téléchargements/ShiftLink. Après une réinstallation, « Restaurer ma sauvegarde » remet tout d’un coup.',
+        ),
+      ),
+    ],
+  ),
+  (
     '2.28',
     [
       (
         Icons.power_settings_new_rounded,
-        tr('Télécommande Android TV : nouvelle action « TV : marche / arrêt » pour allumer ou mettre en veille la TV depuis la manette (par exemple sur un appui long).'),
+        tr(
+          'Télécommande Android TV : nouvelle action « TV : marche / arrêt » pour allumer ou mettre en veille la TV depuis la manette (par exemple sur un appui long).',
+        ),
       ),
     ],
   ),
@@ -20,7 +61,9 @@ List<(String, List<(IconData, String)>)> whatsNew() => [
     [
       (
         Icons.looks_one_rounded,
-        tr('Actions « ERG : cible 1 » et « ERG : cible 2 » : un appui met le trainer à tes watts (sprint, récup). Règle-les dans Vitesses virtuelles › Réglages avancés.'),
+        tr(
+          'Actions « ERG : cible 1 » et « ERG : cible 2 » : un appui met le trainer à tes watts (sprint, récup). Règle-les dans Vitesses virtuelles › Réglages avancés.',
+        ),
       ),
       (
         Icons.timer_off_rounded,

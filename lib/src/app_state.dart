@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show ThemeMode;
@@ -22,6 +23,7 @@ import 'controllers/learned_driver.dart';
 import 'controllers/registry.dart' as registry;
 import 'controllers/simple_drivers.dart';
 import 'controllers/steering_drivers.dart';
+import 'full_backup.dart';
 import 'gestures.dart';
 import 'i18n.dart';
 import 'keymap.dart';
@@ -45,6 +47,7 @@ import 'sensors/bike_sensor.dart';
 import 'sensors/headwind.dart';
 import 'sensors/heart_rate.dart';
 import 'sensors/incline.dart';
+import 'settings_transfer.dart';
 import 'trainer/ftms.dart' show BikeData;
 import 'trainer/gears.dart';
 import 'trainer/proxy.dart';
@@ -75,11 +78,7 @@ enum TargetApp {
   rouvy('Rouvy', 'Vitesses virtuelles de Rouvy, ShiftLink sert de clavier Bluetooth', Transport.keyboard, 'rouvy'),
   tpv('TrainingPeaks Virtual', 'ShiftLink sert de clavier Bluetooth', Transport.keyboard, 'tpv'),
   biketerra('Biketerra', 'ShiftLink sert de clavier Bluetooth', Transport.keyboard, 'biketerra'),
-  biketerraObc(
-    'Biketerra',
-    'Vitesses virtuelles de Biketerra, connexion OpenBikeControl en Bluetooth',
-    Transport.obc,
-  ),
+  biketerraObc('Biketerra', 'Vitesses virtuelles de Biketerra, connexion OpenBikeControl en Bluetooth', Transport.obc),
   trainerroad(
     'TrainerRoad',
     'ShiftLink pilote ton trainer : en ERG tes boutons changent les watts, sinon tes vitesses virtuelles',
@@ -92,7 +91,11 @@ enum TargetApp {
     Transport.obc,
   ),
   rampida('Rampida', 'Vitesses virtuelles de Rampida, connexion OpenBikeControl', Transport.obc),
-  everycol('Everycol', 'Monde virtuel dans Chrome ou Edge sur ordinateur, connexion OpenBikeControl en Bluetooth', Transport.obc),
+  everycol(
+    'Everycol',
+    'Monde virtuel dans Chrome ou Edge sur ordinateur, connexion OpenBikeControl en Bluetooth',
+    Transport.obc,
+  ),
   obc(
     'Appli OpenBikeControl',
     'Grimpa, icTrainer, Auuki, Ride Cave, Velotoss… en Wi-Fi ou en Bluetooth',
@@ -243,6 +246,18 @@ class AppState extends ChangeNotifier {
     _fanWatts.clear();
     notifyListeners();
     if (m.hasRamp) _driveFan();
+  }
+
+  /// Pas des actions « Ventilateur + / − » (5, 10 ou 25 %).
+  int get fanStep {
+    final v = prefs?.getInt('fanStep');
+    return Headwind.buttonSteps.contains(v) ? v! : 25;
+  }
+
+  Future<void> setFanStep(int percent) async {
+    if (!Headwind.buttonSteps.contains(percent)) return;
+    await prefs?.setInt('fanStep', percent);
+    notifyListeners();
   }
 
   Future<void> useFan(SensorCandidate c) async {
@@ -578,6 +593,29 @@ class AppState extends ChangeNotifier {
       await HomeWidget.saveWidgetData('weeklyRides', rides);
       await HomeWidget.updateWidget(name: 'WeeklyWidget', androidName: 'WeeklyWidget');
     } catch (_) {}
+  }
+
+  /// Prévient quand la pile d'un capteur (ceinture cardio, cadence, puissance) devient faible.
+  void _watchSensorBattery(String kind, ValueNotifier<int?> battery, ValueNotifier<String?> name) {
+    battery.addListener(() {
+      final level = battery.value;
+      final label = name.value;
+      if (level == null || label == null) return;
+      final t = _batteryWatch.check('$kind:$label', level);
+      if (t == null) return;
+      log('Pile faible : $label ($level %)');
+      batteryAlert.value = BatteryAlert(label, level);
+      _say(tr('Pile du capteur faible : {0} %', [level]));
+      if (!demo && Platform.isAndroid) {
+        unawaited(
+          FlutterForegroundTask.updateService(
+            notificationTitle: tr('Pile du capteur faible'),
+            notificationText: tr('{0} : {1} %. Pense à la changer ou à la recharger.', [label, level]),
+            notificationButtons: _notificationButtons,
+          ),
+        );
+      }
+    });
   }
 
   /// Suit la pile et la connexion de chaque nouvelle manette.
@@ -960,7 +998,10 @@ class AppState extends ChangeNotifier {
       final ok = await _health.saveRide(samples, ride.distance.value);
       log(ok ? 'Sortie envoyée à Health Connect' : 'Health Connect : envoi impossible');
     }
-    final auto = [for (final t in SendTarget.values) if (targetAuto(t)) t];
+    final auto = [
+      for (final t in SendTarget.values)
+        if (targetAuto(t)) t,
+    ];
     lastAutoSend.value = auto.isEmpty ? null : tr('Envoi sur {0}…', [auto.map((t) => t.label).join(', ')]);
     if (auto.isNotEmpty) unawaited(_autoSend(file, auto));
     unawaited(refreshWeeklyWidget());
@@ -1040,6 +1081,23 @@ class AppState extends ChangeNotifier {
 
   bool get onboarded => prefs?.getBool('onboarded') ?? false;
   bool get invert => prefs?.getBool('invert') ?? false;
+
+  /// MyWhoosh (ou une autre appli OpenBikeControl) roule en ERG : elle ne le dit pas à
+  /// ShiftLink, alors c'est un interrupteur de l'écran Rouler. Allumé, + et − envoient
+  /// « Intensité + / − » au lieu d'une vitesse. Éteint à chaque lancement.
+  final ValueNotifier<bool> appErg = ValueNotifier(false);
+  bool get canAppErg => target.transport == Transport.link || target.transport == Transport.obc;
+
+  void setAppErg(bool on) {
+    appErg.value = on;
+    log(
+      on
+          ? 'ERG dans ${target.label} : + et − changent l’intensité'
+          : 'SIM dans ${target.label} : + et − changent les vitesses',
+    );
+    notifyListeners();
+  }
+
   set invert(bool v) {
     prefs?.setBool('invert', v);
     notifyListeners();
@@ -1210,7 +1268,10 @@ class AppState extends ChangeNotifier {
   Future<void> toggleHudField(String f) async {
     final list = [...hudFields];
     list.contains(f) ? list.remove(f) : list.add(f);
-    await prefs?.setStringList('hudFields', [for (final c in hudFieldChoices) if (list.contains(c)) c]);
+    await prefs?.setStringList('hudFields', [
+      for (final c in hudFieldChoices)
+        if (list.contains(c)) c,
+    ]);
     _hudShown = '';
     _updateHud();
     notifyListeners();
@@ -1626,7 +1687,8 @@ class AppState extends ChangeNotifier {
       final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/garmin');
       await dir.create(recursive: true);
       final stamp = DateTime.now().toIso8601String().replaceAll(RegExp(r'[^0-9]'), '').substring(0, 14);
-      await File('${dir.path}/${name.replaceAll(RegExp(r'\.fit$', caseSensitive: false), '')}_$stamp.fit').writeAsBytes(fixed.bytes);
+      await File('${dir.path}/${name.replaceAll(RegExp(r'\.fit$', caseSensitive: false), '')}_$stamp.fit')
+          .writeAsBytes(fixed.bytes);
     } catch (_) {}
     var t = await _freshGarminTokens();
     try {
@@ -1656,7 +1718,10 @@ class AppState extends ChangeNotifier {
     if (v) unawaited(syncMyWhoosh());
   }
 
-  List<SendTarget> get connectedTargets => [for (final t in SendTarget.values) if (targetConnected(t)) t];
+  List<SendTarget> get connectedTargets => [
+    for (final t in SendTarget.values)
+      if (targetConnected(t)) t,
+  ];
 
   /// Répare le .fit (moyennes, température) puis l'envoie vers [t].
   Future<SendStatus> sendFitTo(SendTarget t, Uint8List raw, String name) async {
@@ -1714,8 +1779,10 @@ class AppState extends ChangeNotifier {
   Set<String> _myWhooshSentTo(SendTarget t) => (prefs?.getStringList(_sentKey(t)) ?? const []).toSet();
 
   /// Les applis où cette sortie MyWhoosh est déjà partie.
-  List<SendTarget> myWhooshSentTo(MyWhooshActivity a) =>
-      [for (final t in SendTarget.values) if (_myWhooshSentTo(t).contains(a.id)) t];
+  List<SendTarget> myWhooshSentTo(MyWhooshActivity a) => [
+    for (final t in SendTarget.values)
+      if (_myWhooshSentTo(t).contains(a.id)) t,
+  ];
 
   Future<void> connectMyWhoosh(String email, String password) async {
     var device = prefs?.getString('mywhooshDevice');
@@ -1792,7 +1859,10 @@ class AppState extends ChangeNotifier {
   Future<int> syncMyWhoosh({bool force = false}) async {
     if (demo || !myWhooshConnected || _myWhooshSyncing) return 0;
     if (!force && !myWhooshAuto) return 0;
-    final targets = [for (final t in SendTarget.values) if (targetAuto(t)) t];
+    final targets = [
+      for (final t in SendTarget.values)
+        if (targetAuto(t)) t,
+    ];
     if (targets.isEmpty) return 0;
     final last = _lastMyWhooshSync;
     if (!force && last != null && DateTime.now().difference(last).inMinutes < 10) return 0;
@@ -1976,6 +2046,94 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  // ---------- Sauvegarde automatique ----------
+
+  static const _backupChannel = MethodChannel('shiftlink/backup');
+  bool _backingUp = false;
+
+  /// Copie automatique dans Téléchargements/ShiftLink (activée par défaut).
+  bool get autoBackup => prefs?.getBool('autoBackup') ?? true;
+  Future<void> setAutoBackup(bool v) async {
+    await prefs?.setBool('autoBackup', v);
+    notifyListeners();
+    if (v) unawaited(backupNow(force: true));
+  }
+
+  /// Dernière copie réussie dans Téléchargements/ShiftLink.
+  DateTime? get lastBackupAt {
+    final ms = prefs?.getInt('backupAt');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  /// Construit la sauvegarde complète (réglages, cyclistes, séances, parcours, sorties).
+  Future<(List<int>, String)> buildBackup() async {
+    final p = prefs!;
+    final values = <String, Object>{
+      for (final k in p.getKeys())
+        if (p.get(k) != null) k: p.get(k)!,
+    };
+    final docs = (await getApplicationDocumentsDirectory()).path;
+    final v = prefs?.getString('seenVersion') ?? '';
+    return Isolate.run(() => FullBackup.build(values, docs, appVersion: v));
+  }
+
+  /// Écrit la sauvegarde dans Téléchargements/ShiftLink si quelque chose a changé depuis la
+  /// dernière ([force] : même sans changement, et même si la copie automatique est coupée).
+  Future<bool> backupNow({bool force = false}) async {
+    if (demo || !Platform.isAndroid || prefs == null || _backingUp) return false;
+    if (!force && !autoBackup) return false;
+    _backingUp = true;
+    File? tmp;
+    try {
+      final (bytes, hash) = await buildBackup();
+      final previous = prefs?.getString('backupUri');
+      if (!force && previous != null && prefs?.getString('backupHash') == hash) return true;
+      tmp = File('${(await getTemporaryDirectory()).path}/${FullBackup.fileName}');
+      await tmp.writeAsBytes(bytes, flush: true);
+      Future<String?> save() => _backupChannel.invokeMethod<String>('save', {
+        'path': tmp!.path,
+        'name': FullBackup.fileName,
+        'uri': previous,
+      });
+      var uri = await save();
+      // Android 8 et 9 : il faut la permission de stockage.
+      if (uri == null && force && await Permission.storage.request().isGranted) uri = await save();
+      if (uri == null) return false;
+      await prefs?.setString('backupUri', uri);
+      await prefs?.setString('backupHash', hash);
+      await prefs?.setInt('backupAt', DateTime.now().millisecondsSinceEpoch);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      log('Sauvegarde impossible : $e');
+      return false;
+    } finally {
+      _backingUp = false;
+      try {
+        await tmp?.delete();
+      } catch (_) {}
+    }
+  }
+
+  /// Remet tout ce que contient [c] : réglages, cyclistes, séances, parcours et sorties.
+  Future<void> restoreBackup(BackupContent c) async {
+    final p = prefs!;
+    await SettingsTransfer.apply(p, c.settings);
+    final docs = (await getApplicationDocumentsDirectory()).path;
+    FullBackup.writeFiles(c, docs);
+    // La prochaine copie automatique repartira de ces données.
+    await p.remove('backupHash');
+    await reloadSettings();
+    await loadRoutes();
+    unawaited(refreshWeeklyWidget());
+    log(tr('Sauvegarde restaurée'));
+    if (onboarded && !demo && await askPermissions()) {
+      await startKeepAlive();
+      unawaited(controllers.scan());
+    }
+    notifyListeners();
+  }
+
   Future<void> finishOnboarding() async {
     await prefs?.remove('onboardingStep');
     await prefs?.remove('onboardingReplay');
@@ -2056,6 +2214,9 @@ class AppState extends ChangeNotifier {
     _loadLearned();
     proxy.data.addListener(_driveFan);
     heartRate.bpm.addListener(_driveFan);
+    _watchSensorBattery('hr', heartRate.battery, heartRate.name);
+    _watchSensorBattery('cadence', cadenceSensor.battery, cadenceSensor.name);
+    _watchSensorBattery('power', powerSensor.battery, powerSensor.name);
     controllers.controllers.addListener(() {
       if (controllers.controllers.value.any((c) => c.driver is EliteRizerDriver)) _ensureInclineTimer();
     });
@@ -2074,7 +2235,12 @@ class AppState extends ChangeNotifier {
     proxy.trainer.ownAddresses = ips.toSet();
     await taps.refresh();
     unawaited(refreshHealthConnect());
+    beforeInstall = () async {
+      await backupNow(force: true);
+    };
     _lifecycle = AppLifecycleListener(
+      // ShiftLink passe en arrière-plan : copie de sécurité si quelque chose a changé.
+      onPause: () => unawaited(backupNow()),
       onResume: () {
         taps.refresh();
         // Health Connect a pu être installée entre-temps.
@@ -2094,9 +2260,14 @@ class AppState extends ChangeNotifier {
     await _pushCaptureKeys(force: true);
     addListener(_pushCaptureKeys);
     _applyPhoneSteering();
+    // Copie de sécurité au lancement, puis toutes les 15 minutes (une sortie enregistrée
+    // pendant que MyWhoosh est à l'écran y entre aussi).
+    unawaited(Future.delayed(const Duration(seconds: 30), backupNow));
+    var ticks = 0;
     _watchdog = Timer.periodic(const Duration(seconds: 20), (_) {
       _checkSleep();
       _autoRide();
+      if (++ticks % 45 == 0) unawaited(backupNow());
     });
     proxy.data.addListener(_autoShiftTick);
     _hudListener = Listenable.merge([healthListenable, lastFired]);
@@ -2356,7 +2527,7 @@ class AppState extends ChangeNotifier {
         return false;
       }
       if (fanMode != FanMode.manual) unawaited(setFanMode(FanMode.manual));
-      unawaited(fan.step(a == ShiftAction.fanUp ? 1 : -1));
+      unawaited(fan.step(a == ShiftAction.fanUp ? 1 : -1, fanStep));
       return true;
     }
     if (a == ShiftAction.shiftUp || a == ShiftAction.shiftDown) {
@@ -2509,7 +2680,11 @@ class AppState extends ChangeNotifier {
     final ok = proxy.togglePowerLock();
     _feedback(ok);
     if (!ok) {
-      log(proxy.active ? 'Power Lock : pédale d’abord, ou l’appli impose déjà des watts' : 'Power Lock : trainer non connecté');
+      log(
+        proxy.active
+            ? 'Power Lock : pédale d’abord, ou l’appli impose déjà des watts'
+            : 'Power Lock : trainer non connecté',
+      );
       // Avant, le refus ne se voyait que dans le journal : le bouton semblait ne pas marcher.
       onNotice?.call(_powerLockRefusal());
     } else if (voice && !demo) {
@@ -2640,6 +2815,16 @@ class AppState extends ChangeNotifier {
       lastDelta = delta;
       lastShiftAt = DateTime.now();
       if (voice && ok && !demo) _say(tr('{0} watts', [proxy.ergTarget]));
+      notifyListeners();
+      return;
+    }
+    // ERG dans MyWhoosh (interrupteur de l'écran Rouler) : intensité au lieu des vitesses.
+    if (appErg.value && canAppErg) {
+      final ok = perform(delta > 0 ? ShiftAction.ergUp : ShiftAction.ergDown);
+      _feedback(ok);
+      shifts++;
+      lastDelta = delta;
+      lastShiftAt = DateTime.now();
       notifyListeners();
       return;
     }
@@ -2775,6 +2960,9 @@ class AppState extends ChangeNotifier {
     cadenceSensor.cadence,
     powerSensor.state,
     powerSensor.power,
+    heartRate.battery,
+    cadenceSensor.battery,
+    powerSensor.battery,
     controllers.asleep,
     proxy.staircase,
     proxy.workout,

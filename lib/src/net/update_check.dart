@@ -124,6 +124,9 @@ enum UpdateResult {
 
 const _updateChannel = MethodChannel('shiftlink/update');
 
+/// Appelé juste avant d'ouvrir l'installeur : sauvegarde complète des données.
+Future<void> Function()? beforeInstall;
+
 /// Télécharge l'APK de [u] puis ouvre l'installeur d'Android. [onProgress] reçoit 0..1
 /// (ou null si la taille est inconnue). Android vérifie que l'APK est signé avec la même
 /// clé que l'appli installée avant de la remplacer.
@@ -154,6 +157,10 @@ Future<UpdateResult> downloadAndInstall(UpdateInfo u, {void Function(double?)? o
       await sink.close();
     }
     if (total > 0 && got != total) return UpdateResult.failed;
+    // Copie de sécurité de toutes les données juste avant de remplacer l'appli.
+    try {
+      await beforeInstall?.call();
+    } catch (_) {}
     final r = await _updateChannel.invokeMethod<String>('install', {'path': file.path});
     return switch (r) {
       'started' => UpdateResult.started,

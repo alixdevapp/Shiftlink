@@ -12,6 +12,7 @@ import '../i18n.dart';
 import '../installed_apps.dart';
 import 'brand.dart';
 import 'connection_setup.dart';
+import 'full_backup_ui.dart';
 import 'learn_controller_page.dart';
 import 'widgets.dart';
 
@@ -160,7 +161,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final text = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final (title, body) = switch (_step) {
-      0 => (tr('Sur quelle appli roules-tu ?'), _chooseApp()),
+      0 => (
+        tr('Sur quelle appli roules-tu ?'),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [if (!app.onboardingReplay) _restoreBackup(), _chooseApp()],
+        ),
+      ),
       1 => (tr('Ta manette'), _controller()),
       2 => (tr('Connexion à {0}', [app.target.label]), _connection()),
       _ => (tr('Résumé'), _done()),
@@ -290,6 +297,33 @@ class _OnboardingPageState extends State<OnboardingPage> {
           ],
         );
     }
+  }
+
+  /// ShiftLink réinstallé : tout remettre d'un coup depuis la sauvegarde automatique.
+  Widget _restoreBackup() {
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      color: cs.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr('Tu as déjà utilisé ShiftLink ? Ta sauvegarde est dans Téléchargements/ShiftLink.'),
+              style: TextStyle(color: cs.onSecondaryContainer),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: () => restoreFullBackup(context, app),
+              icon: const Icon(Icons.settings_backup_restore_rounded),
+              label: Text(tr('Restaurer ma sauvegarde')),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // ---------- Étape 1 : l'appli ----------

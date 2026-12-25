@@ -10,6 +10,7 @@ import '../i18n.dart';
 import '../installed_apps.dart';
 import '../sensors/headwind.dart';
 import '../sensors/heart_rate.dart';
+import '../sensors/sensor_battery.dart';
 import 'brand.dart';
 import 'buttons_page.dart';
 import 'connection_setup.dart';
@@ -738,7 +739,9 @@ class _HeartRateCard extends StatelessWidget {
           icon: Icons.favorite_rounded,
           color: hr.isConnected ? Tones.red : Tones.grey,
           title: name,
-          subtitle: hr.isConnected ? (bpm != null ? '$bpm bpm' : tr('Connectée')) : tr('Connexion…'),
+          subtitle: hr.isConnected
+              ? [bpm != null ? '$bpm bpm' : tr('Connectée'), ?batteryLabel(hr.battery.value)].join(' · ')
+              : tr('Connexion…'),
           trailing: IconButton(
             tooltip: tr('Oublier cette ceinture'),
             onPressed: app.forgetHeartRate,
@@ -892,6 +895,22 @@ class _FanCard extends StatelessWidget {
                       ],
                     ),
                   if (mode.hasRamp) _FanRamp(app: app, mode: mode),
+                  const SizedBox(height: 8),
+                  Text(
+                    tr('Pas des actions « Ventilateur + / − »'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final p in Headwind.buttonSteps)
+                        ChoiceChip(
+                          label: Text('$p %'),
+                          selected: app.fanStep == p,
+                          onSelected: (_) => app.setFanStep(p),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),

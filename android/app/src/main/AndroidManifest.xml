@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Mise à jour depuis l'appli (APK des releases GitHub). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Sauvegarde automatique dans Téléchargements/ShiftLink (Android 8 et 9 seulement). -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- Health Connect : écrire les sorties (jamais lire). -->
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
     <uses-permission android:name="android.permission.health.WRITE_POWER" />
@@ -25,7 +27,9 @@
     <uses-permission android:name="android.permission.health.WRITE_DISTANCE" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
     <application
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false"
         android:label="ShiftLink"
         android:name="${applicationName}"

@@ -7,6 +7,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../controller_manager.dart' show LinkState;
 import 'heart_rate.dart' show SensorCandidate;
+import 'sensor_battery.dart';
 
 enum SensorKind { cadence, power }
 
@@ -51,6 +52,9 @@ class BikeSensor {
 
   final ValueNotifier<int?> power = ValueNotifier(null);
   final ValueNotifier<double?> cadence = ValueNotifier(null);
+
+  /// Pile du capteur en %, quand il la donne.
+  final ValueNotifier<int?> battery = ValueNotifier(null);
   final ValueNotifier<LinkState> state = ValueNotifier(LinkState.disconnected);
   final ValueNotifier<String?> name = ValueNotifier(null);
   final ValueNotifier<List<SensorCandidate>> candidates = ValueNotifier(const []);
@@ -154,6 +158,7 @@ class BikeSensor {
       device.cancelWhenDisconnected(sub);
       await c.setNotifyValue(true);
       state.value = LinkState.connected;
+      unawaited(SensorBattery.follow(device, services, battery));
       log('$_label $label connecté');
       await _connSub?.cancel();
       _connSub = device.connectionState.listen((s) {
@@ -161,6 +166,7 @@ class BikeSensor {
           state.value = LinkState.disconnected;
           power.value = null;
           cadence.value = null;
+          battery.value = null;
           if (_wanted) Future.delayed(const Duration(seconds: 3), () => connect(device, label));
         }
       });
@@ -184,6 +190,7 @@ class BikeSensor {
     state.value = LinkState.disconnected;
     power.value = null;
     cadence.value = null;
+    battery.value = null;
     try {
       await _device?.disconnect();
     } catch (_) {}

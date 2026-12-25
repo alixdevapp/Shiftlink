@@ -496,6 +496,14 @@ const Map<String, String> nl = {
   'Encore une étape': 'Nog één stap',
   'Encore {0} étapes': 'Nog {0} stappen',
   'Me montrer comment': 'Laat zien hoe',
+  'Je roule en ERG dans {0}':
+      'Ik rijd in ERG in {0}',
+  '+ et − montent ou baissent l’intensité':
+      '+ en − verhogen of verlagen de intensiteit',
+  'À allumer pendant une séance ERG : + et − changeront l’intensité au lieu des vitesses':
+      'Zet aan tijdens een ERG-training: + en − veranderen dan de intensiteit in plaats van de versnellingen',
+  'MyWhoosh en ERG (connexion OpenBikeControl) : allume « Je roule en ERG » sur l’écran Rouler, et + et − de la manette changent l’intensité au lieu des vitesses.':
+      'MyWhoosh in ERG (OpenBikeControl-verbinding): zet „Ik rijd in ERG” aan op het scherm Fietsen, dan veranderen + en − op de controller de intensiteit in plaats van de versnellingen.',
   'Vitesses virtuelles ShiftLink': 'Virtuele versnellingen van ShiftLink',
   'Régler les vitesses': 'Versnellingen instellen',
   'ERG : l’appli impose des watts, tes vitesses ne changent pas l’effort.':
@@ -1069,7 +1077,7 @@ const Map<String, String> nl = {
   'Chiffres pendant la sortie': 'Cijfers tijdens de rit',
   'Cyclistes': 'Renners',
   'Cyclistes : un profil par personne (poids, FTP, cardio), choisi d’un appui sur l’écran Rouler.':
-      'Renners: één profiel per persoon (gewicht, FTP, hartslag), met één tik gekozen op het Rijden-scherm.',
+      'Renners: één profiel per persoon (gewicht, FTP, hartslag), met één tik gekozen op het scherm Fietsen.',
   'Fin dans {0}': 'Klaar over {0}',
   'FTP : {0} W': 'FTP: {0} W',
   'Garde le guidon droit un instant…': 'Houd het stuur even recht…',
@@ -1106,7 +1114,7 @@ const Map<String, String> nl = {
       'Sturen met deze telefoon: werkt nu ook als het stuur trilt.',
   'Trop de séances : supprimes-en une.': 'Te veel trainingen: verwijder er één.',
   'Très facile': 'Heel makkelijk',
-  'Un cycliste par personne : son poids, sa FTP pour les séances et son cardio max pour les zones. Touche son prénom sur l’écran Rouler pour passer de l’un à l’autre.': 'Eén renner per persoon: gewicht, FTP voor de trainingen en max. hartslag voor de zones. Tik op een naam op het Rijden-scherm om te wisselen.',
+  'Un cycliste par personne : son poids, sa FTP pour les séances et son cardio max pour les zones. Touche son prénom sur l’écran Rouler pour passer de l’un à l’autre.': 'Eén renner per persoon: gewicht, FTP voor de trainingen en max. hartslag voor de zones. Tik op een naam op het scherm Fietsen om te wisselen.',
   'Un pignon dessiné pour chaque vitesse de l’appli.': 'Eén tandwiel getekend per versnelling van de app.',
   'Un profil par personne : poids, FTP, cardio': 'Eén profiel per persoon: gewicht, FTP, hartslag',
   'Vitesse': 'Snelheid',
@@ -1277,7 +1285,7 @@ const Map<String, String> nl = {
   // 2.9 : quoi de neuf.
   'Bouton pause pendant les séances et les parcours.': 'Pauzeknop tijdens trainingen en routes.',
   'Vitesses infinies, et « Tout plus dur / Tout plus facile » sur l’écran Rouler.':
-      'Oneindige versnellingen, en „Alles zwaarder / Alles lichter” op het Rijden-scherm.',
+      'Oneindige versnellingen, en „Alles zwaarder / Alles lichter” op het scherm Fietsen.',
   'Mode enfant par cycliste : pente et watts plafonnés.': 'Kindermodus per fietser: begrensde helling en watts.',
   'Test FTP en rampe : il s’arrête tout seul quand tu lâches et enregistre ta FTP.':
       'Oploop-FTP-test: stopt vanzelf als je opgeeft en bewaart je FTP.',
@@ -1863,4 +1871,40 @@ const Map<String, String> nl = {
       'Een ingedrukte knop die herhaalt (versnellingen, intensiteit) stopt na 15 s als het loslaten verloren gaat.',
   'Télécommande Android TV : nouvelle action « TV : marche / arrêt » pour allumer ou mettre en veille la TV depuis la manette (par exemple sur un appui long).':
       'Android TV-afstandsbediening: nieuwe actie “TV: aan / uit” om de tv vanaf je controller aan te zetten of in slaap te brengen (bijvoorbeeld met lang indrukken).',
+  'Aujourd’hui à {0}': 'Vandaag om {0}',
+  'Ce n’est pas une sauvegarde ShiftLink': 'Dit is geen ShiftLink-back-up',
+  'Dans Téléchargements/ShiftLink, qui reste si tu désinstalles l’appli.': 'In Downloads/ShiftLink, dat blijft als je de app verwijdert.',
+  'Dernière : {0}': 'Laatste: {0}',
+  'Envoyer la sauvegarde': 'Back-up versturen',
+  'Fichier ShiftLink-sauvegarde.slbak, dans Téléchargements/ShiftLink.': 'Bestand ShiftLink-sauvegarde.slbak, in Downloads/ShiftLink.',
+  'Il y a {0} min': '{0} min geleden',
+  'La sauvegarde n’a pas pu être écrite.': 'De back-up kon niet worden geschreven.',
+  'Le {0} à {1}': '{0} om {1}',
+  'Pas encore faite': 'Nog niet gemaakt',
+  'Restaurer cette sauvegarde ?': 'Deze back-up terugzetten?',
+  'Restaurer ma sauvegarde': 'Mijn back-up terugzetten',
+  'Restaurer une sauvegarde': 'Back-up terugzetten',
+  'Restaurer': 'Terugzetten',
+  'Sauvegarde ShiftLink': 'ShiftLink-back-up',
+  'Sauvegarde automatique de tout (réglages, cyclistes, séances, parcours, sorties) dans Téléchargements/ShiftLink. Après une réinstallation, « Restaurer ma sauvegarde » remet tout d’un coup.': 'Automatische back-up van alles (instellingen, rijders, trainingen, routes, ritten) in Downloads/ShiftLink. Na een herinstallatie zet „Mijn back-up terugzetten” alles in één keer terug.',
+  'Sauvegarde automatique': 'Automatische back-up',
+  'Sauvegarde complète': 'Volledige back-up',
+  'Sauvegarde faite avec une version plus récente de ShiftLink : mets l’appli à jour': 'Back-up gemaakt met een nieuwere versie van ShiftLink: werk de app bij',
+  'Sauvegarde faite.': 'Back-up gemaakt.',
+  'Sauvegarde restaurée': 'Back-up teruggezet',
+  'Sauvegarde restaurée.': 'Back-up teruggezet.',
+  'Sauvegarde trop volumineuse': 'Back-up te groot',
+  'Sauvegarder maintenant': 'Nu back-up maken',
+  'Sur Drive ou par e-mail, pour en garder une copie hors du téléphone.': 'Op Drive of per e-mail, om een kopie buiten de telefoon te bewaren.',
+  'Tout y est : réglages, cyclistes, séances, plans, parcours et sorties. Seules les connexions à Garmin et MyWhoosh sont à refaire.': 'Alles zit erin: instellingen, rijders, trainingen, schema’s, routes en ritten. Alleen de koppelingen met Garmin en MyWhoosh moet je opnieuw maken.',
+  'Trop de fichiers dans cette sauvegarde': 'Te veel bestanden in deze back-up',
+  'Tu as déjà utilisé ShiftLink ? Ta sauvegarde est dans Téléchargements/ShiftLink.': 'ShiftLink al eerder gebruikt? Je back-up staat in Downloads/ShiftLink.',
+  '{0} réglages, {1} cyclistes, {2} parcours et {3} sorties. Ils remplacent ceux de ce téléphone.': '{0} instellingen, {1} rijders, {2} routes en {3} ritten. Ze vervangen die op deze telefoon.',
+  'À l’instant': 'Zojuist',
+  'Pas des actions « Ventilateur + / − »': 'Stap van de acties „Ventilator + / −”',
+  'Pile du capteur faible : {0} %': 'Batterij van de sensor bijna leeg: {0} %',
+  'Pile du capteur faible': 'Batterij van de sensor bijna leeg',
+  'pile {0} %': 'batterij {0} %',
+  'Ventilateur KICKR Headwind : choisis le pas des actions « Ventilateur + / − » (5, 10 ou 25 %) dans l’onglet Appareils.': 'KICKR Headwind-ventilator: kies de stap van de acties „Ventilator + / −” (5, 10 of 25 %) in het tabblad Apparaten.',
+  'Pile des capteurs : la ceinture cardio et les capteurs de cadence et de puissance affichent leur pile, et ShiftLink te prévient quand elle devient faible.': 'Batterij van sensoren: de hartslagband en de cadans- en vermogenssensor tonen hun batterij, en ShiftLink waarschuwt je als die bijna leeg is.',
 };

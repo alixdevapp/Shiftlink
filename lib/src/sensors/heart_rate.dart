@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../controller_manager.dart' show LinkState;
+import 'sensor_battery.dart';
 
 class SensorCandidate {
   final BluetoothDevice device;
@@ -20,6 +21,9 @@ class HeartRateMonitor {
   HeartRateMonitor({required this.log});
 
   final ValueNotifier<int?> bpm = ValueNotifier(null);
+
+  /// Pile du capteur en %, quand il la donne.
+  final ValueNotifier<int?> battery = ValueNotifier(null);
   final ValueNotifier<LinkState> state = ValueNotifier(LinkState.disconnected);
   final ValueNotifier<String?> name = ValueNotifier(null);
   final ValueNotifier<List<SensorCandidate>> candidates = ValueNotifier(const []);
@@ -84,12 +88,14 @@ class HeartRateMonitor {
       device.cancelWhenDisconnected(sub);
       await c.setNotifyValue(true);
       state.value = LinkState.connected;
+      unawaited(SensorBattery.follow(device, services, battery));
       log('Ceinture cardio $label connectée');
       await _connSub?.cancel();
       _connSub = device.connectionState.listen((s) {
         if (s == BluetoothConnectionState.disconnected && state.value == LinkState.connected) {
           state.value = LinkState.disconnected;
           bpm.value = null;
+          battery.value = null;
           if (_wanted) Future.delayed(const Duration(seconds: 3), () => connect(device, label));
         }
       });
@@ -112,6 +118,7 @@ class HeartRateMonitor {
     await _connSub?.cancel();
     state.value = LinkState.disconnected;
     bpm.value = null;
+    battery.value = null;
     try {
       await _device?.disconnect();
     } catch (_) {}

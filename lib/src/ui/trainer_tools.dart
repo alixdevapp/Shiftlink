@@ -8,6 +8,7 @@ import '../app_state.dart';
 import '../controller_manager.dart';
 import '../i18n.dart';
 import '../sensors/bike_sensor.dart';
+import '../sensors/sensor_battery.dart';
 import '../trainer/ftms.dart';
 import '../trainer/proxy.dart';
 import 'connected_apps_page.dart' show ConnectedAppsPage;
@@ -71,7 +72,9 @@ class BikeSensorCard extends StatelessWidget {
           icon: icon,
           color: sensor.isConnected ? Tones.orange : Tones.grey,
           title: name,
-          subtitle: sensor.isConnected ? (value.isEmpty ? tr('Connecté') : value) : tr('Connexion…'),
+          subtitle: sensor.isConnected
+              ? [value.isEmpty ? tr('Connecté') : value, ?batteryLabel(sensor.battery.value)].join(' · ')
+              : tr('Connexion…'),
           trailing: IconButton(
             tooltip: tr('Oublier ce capteur'),
             onPressed: () => app.forgetSensor(sensor),
