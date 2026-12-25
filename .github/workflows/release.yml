@@ -1,0 +1,120 @@
+name: Publish release
+
+# Lancement : onglet Actions > "Publish release" > bouton "Run workflow".
+# Construit l'APK signé à partir de main, puis crée le tag vX.Y.Z et la release
+# GitHub avec l'APK. La version vient de pubspec.yaml ; les notes viennent de
+# release_notes/vX.Y.Z.md (sinon notes générées par GitHub).
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_tests:
+        description: "Lancer les tests avant de publier"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # Empreinte SHA-256 du certificat de signature ShiftLink : une autre clé
+  # (par exemple la clé de debug) empêcherait la mise à jour par-dessus l'appli.
+  CERT_SHA256: 20d8b0474cc25fd39cdcd38963e1008f4039a3d6270d4c1143a8a3a0cc9bec82
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        run: |
+          VERSION=$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([^+[:space:]]+).*/\1/')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version $VERSION"
+
+      - name: Check the release does not exist yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.v.outputs.tag }}" >/dev/null 2>&1; then
+            echo "::error::La release ${{ steps.v.outputs.tag }} existe déjà. Augmente la version dans pubspec.yaml."
+            exit 1
+          fi
+
+      - name: Set up signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          for s in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!s}" ]; then
+              echo "::error::Secret $s manquant (Settings > Secrets and variables > Actions)."
+              exit 1
+            fi
+          done
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/shiftlink.jks
+          {
+            echo "storeFile=shiftlink.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Tests
+        if: ${{ inputs.run_tests }}
+        run: flutter test
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Check signature
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          DIGEST=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          if [ "$DIGEST" != "$CERT_SHA256" ]; then
+            echo "::error::APK signé avec une autre clé ($DIGEST)."
+            exit 1
+          fi
+          cp "$APK" "ShiftLink-${{ steps.v.outputs.version }}.apk"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=${{ steps.v.outputs.version }}
+          TAG=${{ steps.v.outputs.tag }}
+          APK="ShiftLink-$VERSION.apk"
+          NOTES=release_notes/$TAG.md
+          if [ -f "$NOTES" ]; then cp "$NOTES" notes.md; else : > notes.md; fi
+          printf '\n## SHA-256\n\n`%s`\n' "$(sha256sum "$APK")" >> notes.md
+          if [ -f "$NOTES" ]; then
+            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "ShiftLink $VERSION" --notes-file notes.md --latest
+          else
+            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "ShiftLink $VERSION" --notes-file notes.md --generate-notes --latest
+          fi
+
+      - name: Clean up signing key
+        if: always()
+        run: rm -f android/app/shiftlink.jks android/key.properties
