@@ -32,6 +32,8 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler(QuickTileChannel(this))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "shiftlink/update")
             .setMethodCallHandler(AppUpdater(this))
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "shiftlink/backup")
+            .setMethodCallHandler(BackupStore(applicationContext))
     }
 
     @Deprecated("Deprecated in Java")

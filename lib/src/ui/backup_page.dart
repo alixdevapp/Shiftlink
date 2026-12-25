@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 import '../app_state.dart';
 import '../i18n.dart';
 import '../settings_transfer.dart';
+import 'full_backup_ui.dart';
 import 'widgets.dart';
 
 class BackupPage extends StatelessWidget {
@@ -143,6 +144,60 @@ class BackupPage extends StatelessWidget {
               tr(
                 'Pour passer tes réglages (appli choisie, boutons, vitesses, profils…) d’un téléphone à un autre, ou en garder une copie. Sans compte : tout reste entre tes mains.',
               ),
+            ),
+          ),
+          SectionHeader(tr('Sauvegarde complète')),
+          ListenableBuilder(
+            listenable: app,
+            builder: (context, _) => GroupCard(
+              children: [
+                SettingRow.toggle(
+                  icon: Icons.backup_rounded,
+                  color: Tones.green,
+                  title: tr('Sauvegarde automatique'),
+                  subtitle: tr('Dernière : {0}', [backupWhen(app.lastBackupAt)]),
+                  value: app.autoBackup,
+                  onChanged: app.setAutoBackup,
+                ),
+                SettingRow(
+                  icon: Icons.save_rounded,
+                  color: Tones.blue,
+                  title: tr('Sauvegarder maintenant'),
+                  subtitle: tr('Dans Téléchargements/ShiftLink, qui reste si tu désinstalles l’appli.'),
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final ok = await app.backupNow(force: true);
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(ok ? tr('Sauvegarde faite.') : tr('La sauvegarde n’a pas pu être écrite.')),
+                      ),
+                    );
+                  },
+                ),
+                SettingRow(
+                  icon: Icons.cloud_upload_rounded,
+                  color: Tones.orange,
+                  title: tr('Envoyer la sauvegarde'),
+                  subtitle: tr('Sur Drive ou par e-mail, pour en garder une copie hors du téléphone.'),
+                  onTap: () => shareFullBackup(app),
+                ),
+                SettingRow(
+                  icon: Icons.settings_backup_restore_rounded,
+                  color: Tones.purple,
+                  title: tr('Restaurer une sauvegarde'),
+                  subtitle: tr('Fichier ShiftLink-sauvegarde.slbak, dans Téléchargements/ShiftLink.'),
+                  onTap: () => restoreFullBackup(context, app),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(
+              tr(
+                'Tout y est : réglages, cyclistes, séances, plans, parcours et sorties. Seules les connexions à Garmin et MyWhoosh sont à refaire.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
           SectionHeader(tr('Envoyer mes réglages')),

@@ -396,7 +396,10 @@ class _GearCard extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            for (final (label, on) in [('SIM', p.mode != TrainerMode.erg), ('ERG', p.mode == TrainerMode.erg)])
+                            for (final (label, on) in [
+                              ('SIM', p.mode != TrainerMode.erg),
+                              ('ERG', p.mode == TrainerMode.erg),
+                            ])
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                                 decoration: BoxDecoration(
@@ -453,8 +456,11 @@ class _GearCard extends StatelessWidget {
                                 : [
                                     tr('vitesse {0} sur {1}', [g, p.gears.count]),
                                     p.gears.label(g),
-                                    tr('{0} m par tour', [p.gears.development(g).toStringAsFixed(1).replaceAll('.', ',')]),
-                                    if (p.simPower.value case final w? when p.mode == TrainerMode.simulation) tr('{0} W', [w]),
+                                    tr('{0} m par tour', [
+                                      p.gears.development(g).toStringAsFixed(1).replaceAll('.', ','),
+                                    ]),
+                                    if (p.simPower.value case final w? when p.mode == TrainerMode.simulation)
+                                      tr('{0} W', [w]),
                                   ].join(' · '),
                             style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                             textAlign: TextAlign.center,
@@ -487,10 +493,7 @@ class _GearCard extends StatelessWidget {
                   const SizedBox(height: 12),
                   _ErgStrip(app: app),
                 ],
-                if (app.shiftProfileNames.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  _ProfileRow(app: app),
-                ],
+                if (app.shiftProfileNames.isNotEmpty) ...[const SizedBox(height: 10), _ProfileRow(app: app)],
                 const SizedBox(height: 10),
                 // Décale toutes les vitesses d'un coup, sans changer de vitesse.
                 Row(
@@ -730,6 +733,21 @@ class _ShiftCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (app.canAppErg) ...[
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.bolt_rounded),
+                title: Text(tr('Je roule en ERG dans {0}', [app.target.label])),
+                subtitle: Text(
+                  app.appErg.value
+                      ? tr('+ et − montent ou baissent l’intensité')
+                      : tr('À allumer pendant une séance ERG : + et − changeront l’intensité au lieu des vitesses'),
+                ),
+                value: app.appErg.value,
+                onChanged: app.setAppErg,
+              ),
+            ],
             const SizedBox(height: 24),
             Row(
               children: [
@@ -902,9 +920,7 @@ class RecordBar extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.check_circle_rounded, color: Tones.green),
               title: Text(tr('Sortie enregistrée')),
-              subtitle: Text(
-                [saved.path.split('/').last, ?app.lastAutoSend.value].join('\n'),
-              ),
+              subtitle: Text([saved.path.split('/').last, ?app.lastAutoSend.value].join('\n')),
               trailing: IconButton(
                 tooltip: tr('Partager'),
                 icon: const Icon(Icons.ios_share_rounded),
@@ -930,11 +946,7 @@ class RecordBar extends StatelessWidget {
               const SizedBox(width: 8),
               IconButton.outlined(
                 tooltip: tr('Mes sorties'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => RidesPage.of(app),
-                  ),
-                ),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RidesPage.of(app))),
                 icon: const Icon(Icons.history_rounded),
               ),
             ],
@@ -1051,7 +1063,6 @@ class _BatteryAlertCard extends StatelessWidget {
   }
 }
 
-
 /// ERG sur l'écran Rouler : watts tenus, − / +, et curseur pour l'ERG fixe.
 class _ErgStrip extends StatelessWidget {
   final AppState app;
@@ -1135,7 +1146,13 @@ class _ProfileRow extends StatelessWidget {
             value: active,
             hint: Text(tr('Profil de vitesses')),
             underline: const SizedBox.shrink(),
-            items: [for (final n in names) DropdownMenuItem(value: n, child: Text(n, overflow: TextOverflow.ellipsis))],
+            items: [
+              for (final n in names)
+                DropdownMenuItem(
+                  value: n,
+                  child: Text(n, overflow: TextOverflow.ellipsis),
+                ),
+            ],
             onChanged: (n) {
               if (n != null) app.loadShiftProfile(n);
             },

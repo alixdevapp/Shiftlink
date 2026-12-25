@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 et plus : sauvegarde Google et transfert vers un nouveau téléphone. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+        <include domain="root" path="app_flutter/parcours/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+        <include domain="root" path="app_flutter/parcours/" />
+        <include domain="root" path="app_flutter/sorties/" />
+    </device-transfer>
+</data-extraction-rules>

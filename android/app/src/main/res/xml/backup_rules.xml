@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sauvegarde Google (Android 6 à 11) : réglages, cyclistes, séances et parcours.
+     Les sorties (.fit) restent dans la sauvegarde de Téléchargements/ShiftLink : elles
+     dépasseraient vite les 25 Mo permis par Android. -->
+<full-backup-content>
+    <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+    <include domain="root" path="app_flutter/parcours/" />
+</full-backup-content>

@@ -194,12 +194,20 @@ class Headwind {
     await _send(speedCommand(level.value));
   }
 
-  /// Palier suivant ([direction] = 1) ou précédent (−1).
-  Future<void> step(int direction) {
-    var i = steps.indexWhere((s) => s >= level.value);
-    if (i < 0) i = steps.length - 1;
-    return setLevel(steps[(i + direction).clamp(0, steps.length - 1)]);
+  /// Pas proposés pour les actions « Ventilateur + / − ».
+  static const buttonSteps = [5, 10, 25];
+
+  /// Réglage atteint depuis [current] en montant ([direction] = 1) ou en descendant (−1)
+  /// d'un pas de [by] % : on se cale sur les multiples du pas, entre 0 et 100.
+  static int nextLevel(int current, int direction, int by) {
+    final size = buttonSteps.contains(by) ? by : 25;
+    final now = current.clamp(0, 100);
+    final target = direction > 0 ? (now ~/ size + 1) * size : ((now + size - 1) ~/ size - 1) * size;
+    return target.clamp(0, 100);
   }
+
+  /// Pas suivant ([direction] = 1) ou précédent (−1), de [by] % (25 % par défaut).
+  Future<void> step(int direction, [int by = 25]) => setLevel(nextLevel(level.value, direction, by));
 
   Future<void> followHeartRate() async {
     _inManualMode = false;
