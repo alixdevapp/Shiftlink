@@ -1640,4 +1640,8 @@ const Map<String, String> zh = {
   'pile {0} %': '电量 {0} %',
   'Ventilateur KICKR Headwind : choisis le pas des actions « Ventilateur + / − » (5, 10 ou 25 %) dans l’onglet Appareils.': 'KICKR Headwind 风扇：在“设备”页选择“风扇 + / −”操作的步长（5、10 或 25 %）。',
   'Pile des capteurs : la ceinture cardio et les capteurs de cadence et de puissance affichent leur pile, et ShiftLink te prévient quand elle devient faible.': '传感器电量：心率带、踏频和功率传感器会显示电量，电量低时 ShiftLink 会提醒你。',
+  'Freiner': '刹车',
+  'Vraies routes en liberté (ordinateur, iPhone, Android), connexion OpenBikeControl en Wi-Fi': '自由骑行真实道路（电脑、iPhone、Android），通过 Wi-Fi 的 OpenBikeControl 连接',
+  'Panoroad a sa propre ligne dans la liste des applis (connexion OpenBikeControl en Wi-Fi).': 'Panoroad 在应用列表中有了自己的一行（通过 Wi-Fi 的 OpenBikeControl 连接）。',
+  'Nouvelle action « Freiner » pour les applis OpenBikeControl : tu freines tant que le bouton est tenu.': '为 OpenBikeControl 应用新增“刹车”操作：按住按钮期间持续刹车。',
 };
