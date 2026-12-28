@@ -7,6 +7,19 @@ import '../net/update_check.dart';
 /// Nouveautés par version, la plus récente en premier.
 List<(String, List<(IconData, String)>)> whatsNew() => [
   (
+    '2.32',
+    [
+      (
+        Icons.apps_rounded,
+        tr('Panoroad a sa propre ligne dans la liste des applis (connexion OpenBikeControl en Wi-Fi).'),
+      ),
+      (
+        Icons.front_hand_outlined,
+        tr('Nouvelle action « Freiner » pour les applis OpenBikeControl : tu freines tant que le bouton est tenu.'),
+      ),
+    ],
+  ),
+  (
     '2.31',
     [
       (

@@ -96,6 +96,11 @@ enum TargetApp {
     'Monde virtuel dans Chrome ou Edge sur ordinateur, connexion OpenBikeControl en Bluetooth',
     Transport.obc,
   ),
+  panoroad(
+    'Panoroad',
+    'Vraies routes en liberté (ordinateur, iPhone, Android), connexion OpenBikeControl en Wi-Fi',
+    Transport.obc,
+  ),
   obc(
     'Appli OpenBikeControl',
     'Grimpa, icTrainer, Auuki, Ride Cave, Velotoss… en Wi-Fi ou en Bluetooth',

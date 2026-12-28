@@ -22,6 +22,7 @@ class InstalledApps {
     TargetApp.incyclist || TargetApp.incyclistObc => 'Incyclist',
     TargetApp.rampida => 'Rampida',
     TargetApp.everycol => 'Everycol',
+    TargetApp.panoroad => 'Panoroad',
     _ => null,
   };
 

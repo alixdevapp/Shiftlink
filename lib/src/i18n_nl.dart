@@ -1907,4 +1907,8 @@ const Map<String, String> nl = {
   'pile {0} %': 'batterij {0} %',
   'Ventilateur KICKR Headwind : choisis le pas des actions « Ventilateur + / − » (5, 10 ou 25 %) dans l’onglet Appareils.': 'KICKR Headwind-ventilator: kies de stap van de acties „Ventilator + / −” (5, 10 of 25 %) in het tabblad Apparaten.',
   'Pile des capteurs : la ceinture cardio et les capteurs de cadence et de puissance affichent leur pile, et ShiftLink te prévient quand elle devient faible.': 'Batterij van sensoren: de hartslagband en de cadans- en vermogenssensor tonen hun batterij, en ShiftLink waarschuwt je als die bijna leeg is.',
+  'Freiner': 'Remmen',
+  'Vraies routes en liberté (ordinateur, iPhone, Android), connexion OpenBikeControl en Wi-Fi': 'Echte wegen vrij rijden (computer, iPhone, Android), OpenBikeControl-verbinding via wifi',
+  'Panoroad a sa propre ligne dans la liste des applis (connexion OpenBikeControl en Wi-Fi).': 'Panoroad heeft een eigen regel in de lijst met apps (OpenBikeControl-verbinding via wifi).',
+  'Nouvelle action « Freiner » pour les applis OpenBikeControl : tu freines tant que le bouton est tenu.': 'Nieuwe actie „Remmen” voor OpenBikeControl-apps: je remt zolang je de knop ingedrukt houdt.',
 };
