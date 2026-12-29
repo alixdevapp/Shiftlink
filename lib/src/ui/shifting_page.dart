@@ -88,6 +88,25 @@ class _ShiftingPageState extends State<ShiftingPage> {
     await _set(ShiftingConfig.fromBike(picked.$1, picked.$2, c));
   }
 
+  /// Plateau du milieu (triple plateau) : 0 = aucun, sinon entre le petit et le grand plateau.
+  Widget _midRingStepper() => _stepper(
+    tr('Plateau du milieu (0 = aucun)'),
+    c.tripleRing ? c.midRing : 0,
+    0,
+    c.ring - 1,
+    (v) => _set(c.copyWith(midRing: nextMidRing(c, v > (c.tripleRing ? c.midRing : 0) ? 1 : -1))),
+  );
+
+  /// Réglage en % de la FTP, de 5 en 5, avec les watts qu'il donne.
+  Widget _pctStepper(String label, int value, ValueChanged<int> onChanged, int which) => _stepper(
+    '$label · ${tr('{0} W', [c.ergPresetWatts(which, widget.app.ftp)])}',
+    value,
+    ShiftingConfig.minErgPct,
+    ShiftingConfig.maxErgPct,
+    (v) => onChanged(ShiftingConfig.ergPctStep(value, v > value ? 1 : -1)),
+    width: 64,
+  );
+
   /// Réglage en watts, de 10 en 10, dans les bornes des cibles ERG.
   Widget _wattsStepper(String label, int value, ValueChanged<int> onChanged) => _stepper(
     label,
@@ -278,8 +297,10 @@ class _ShiftingPageState extends State<ShiftingPage> {
               value: c.doubleRing,
               onChanged: (v) => _set(c.copyWith(doubleRing: v)),
             ),
-            if (c.doubleRing)
+            if (c.doubleRing) ...[
               _stepper(tr('Petit plateau'), c.smallRing, 20, c.ring - 1, (v) => _set(c.copyWith(smallRing: v))),
+              _midRingStepper(),
+            ],
           ],
           if (!c.custom && ((preset?.smallRing ?? 0) > 0 || (c.presetId == myBikePresetId && c.smallRing > 0))) ...[
             SwitchListTile(
@@ -289,8 +310,10 @@ class _ShiftingPageState extends State<ShiftingPage> {
               value: c.doubleRing,
               onChanged: (v) => _set(c.copyWith(doubleRing: v)),
             ),
-            if (c.doubleRing)
+            if (c.doubleRing) ...[
               _stepper(tr('Petit plateau'), c.smallRing, 20, c.ring - 1, (v) => _set(c.copyWith(smallRing: v))),
+              _midRingStepper(),
+            ],
           ],
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -367,6 +390,18 @@ class _ShiftingPageState extends State<ShiftingPage> {
                 ),
                 _stepper(tr('Plateau (devant)'), c.realRing, 20, 60, (v) => _set(c.copyWith(realRing: v))),
                 _stepper(tr('Pignon (derrière)'), c.realCog, 10, 52, (v) => _set(c.copyWith(realCog: v))),
+                _stepper(
+                  tr('Roue (circonférence, mm)'),
+                  c.wheelMm,
+                  ShiftingConfig.minWheelMm,
+                  ShiftingConfig.maxWheelMm,
+                  (v) => _set(c.copyWith(wheelMm: ShiftingConfig.wheelStep(c.wheelMm, v > c.wheelMm ? 1 : -1))),
+                  width: 64,
+                ),
+                Text(
+                  tr('2096 mm = 700×23C, 2105 = 700×25C, 2136 = 700×28C, 2155 = 700×32C, 2200 = 700×40C (gravel).'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
+                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(tr('Adoucir les changements de pente')),
@@ -374,6 +409,22 @@ class _ShiftingPageState extends State<ShiftingPage> {
                   value: c.smoothing,
                   onChanged: (v) => _set(c.copyWith(smoothing: v)),
                 ),
+                _section(
+                  tr('Mode Zone'),
+                  tr(
+                    'La sensation de la route (pente, vitesses), mais tes watts restent entre deux bornes : en montée ils ne dépassent pas le haut, en descente ils ne tombent pas sous le bas. Il faut un trainer qui accepte l’ERG.',
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('Rouler dans une zone')),
+                  value: c.zone,
+                  onChanged: (v) => _set(c.copyWith(zone: v)),
+                ),
+                if (c.zone) ...[
+                  _wattsStepper(tr('Pas moins de (W)'), c.zoneMin, (v) => _set(c.copyWith(zoneMin: v))),
+                  _wattsStepper(tr('Pas plus de (W)'), c.zoneMax, (v) => _set(c.copyWith(zoneMax: v))),
+                ],
                 _section(tr('Pilotage du trainer'), _controlHint()),
                 SegmentedButton<String>(
                   segments: [
@@ -435,8 +486,24 @@ class _ShiftingPageState extends State<ShiftingPage> {
                     'Mets « ERG : cible 1 » ou « ERG : cible 2 » sur un bouton : un appui passe le trainer à ces watts, depuis la SIM ou un ERG sans appli. Pratique pour un sprint ou une récup.',
                   ),
                 ),
-                _wattsStepper(tr('Cible 1 (W)'), c.ergPreset1, (v) => _set(c.copyWith(ergPreset1: v))),
-                _wattsStepper(tr('Cible 2 (W)'), c.ergPreset2, (v) => _set(c.copyWith(ergPreset2: v))),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('En % de ma FTP')),
+                  subtitle: Text(
+                    tr('Les cibles suivent ta FTP ({0} W) : 105 % pour un effort au seuil, 55 % pour récupérer.', [
+                      widget.app.ftp,
+                    ]),
+                  ),
+                  value: c.ergInPercent,
+                  onChanged: (v) => _set(c.copyWith(ergInPercent: v)),
+                ),
+                if (c.ergInPercent) ...[
+                  _pctStepper(tr('Cible 1 (% FTP)'), c.ergPct1, (v) => _set(c.copyWith(ergPct1: v)), 1),
+                  _pctStepper(tr('Cible 2 (% FTP)'), c.ergPct2, (v) => _set(c.copyWith(ergPct2: v)), 2),
+                ] else ...[
+                  _wattsStepper(tr('Cible 1 (W)'), c.ergPreset1, (v) => _set(c.copyWith(ergPreset1: v))),
+                  _wattsStepper(tr('Cible 2 (W)'), c.ergPreset2, (v) => _set(c.copyWith(ergPreset2: v))),
+                ],
                 _section(
                   tr('Power Lock'),
                   tr('L’action « Power Lock » garde tes watts du moment, même quand la route monte. Un nouvel appui relâche.'),
@@ -520,7 +587,7 @@ class _GearCurvePainter extends CustomPainter {
         tp.paint(canvas, Offset(x + bar / 2 - tp.width / 2, h + 3));
       }
     }
-    final realY = h - h * g.realRatio * ShiftingConfig.wheelMeters / maxDev;
+    final realY = h - h * g.realRatio * g.wheelMeters / maxDev;
     final dash = Paint()
       ..color = muted
       ..strokeWidth = 1.5;
@@ -608,7 +675,7 @@ class _GearEditorState extends State<GearEditor> {
                 tr('Vitesse {0} : {1} · {2} m', [
                   sel + 1,
                   ratios[sel].toStringAsFixed(2).replaceAll('.', ','),
-                  (ratios[sel] * ShiftingConfig.wheelMeters).toStringAsFixed(1).replaceAll('.', ','),
+                  (ratios[sel] * widget.config.wheelMeters).toStringAsFixed(1).replaceAll('.', ','),
                 ]),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),

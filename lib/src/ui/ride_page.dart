@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../controller_manager.dart' show LinkState;
 import '../i18n.dart';
 import '../trainer/proxy.dart' show TrainerMode;
+import '../units.dart';
 import '../voice.dart' show BatteryAlert;
 import 'brand.dart';
 import 'buttons_page.dart';
@@ -321,7 +322,7 @@ class _GearCard extends StatelessWidget {
         return _Metric('${d.cadence?.round() ?? '–'}', tr('tr/min'));
       case 'speed':
         final kmh = p.rideSpeedKmh;
-        return _Metric(kmh == null ? '–' : kmh.toStringAsFixed(1).replaceAll('.', ','), 'km/h');
+        return _Metric(kmh == null ? '–' : speedNumber(kmh), speedUnit);
       case 'hr':
         final bpm = app.heartRate.bpm.value;
         if (bpm == null) return null;
@@ -887,8 +888,8 @@ class RecordBar extends StatelessWidget {
         title: Text(tr('Sortie enregistrée')),
         content: Text(
           tr(
-            '{0} · {1} km\n\nEnvoie le fichier .fit sur Strava, Garmin Connect ou intervals.icu. Si ton appli enregistre déjà la sortie, inutile de l’envoyer deux fois.',
-            [_clock(app.ride.elapsed.value), (app.ride.distance.value / 1000).toStringAsFixed(1).replaceAll('.', ',')],
+            '{0} · {1}\n\nEnvoie le fichier .fit sur Strava, Garmin Connect ou intervals.icu. Si ton appli enregistre déjà la sortie, inutile de l’envoyer deux fois.',
+            [_clock(app.ride.elapsed.value), distanceText(app.ride.distance.value)],
           ),
         ),
         actions: [
@@ -961,7 +962,7 @@ class RecordBar extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${_clock(elapsed)} · ${(app.ride.distance.value / 1000).toStringAsFixed(1).replaceAll('.', ',')} km',
+                  '${_clock(elapsed)} · ${distanceText(app.ride.distance.value)}',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: cs.onSurface,

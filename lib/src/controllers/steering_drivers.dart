@@ -197,11 +197,26 @@ class EliteSterzoDriver extends ControllerDriver {
   }
 }
 
+/// Manette qui lève l'avant du vélo selon la pente de l'appli (Elite Rizer, Tacx Alpine).
+abstract interface class GradeFollower {
+  /// Nom court pour le journal.
+  String get shortName;
+
+  /// Ligne à écrire dans le journal (refus…), ou null.
+  String? lastRefusal;
+
+  /// Pente où l'appareil dit être, en % (null = pas encore reçue).
+  ValueNotifier<double?> get reportedGrade;
+
+  /// Suit la pente de l'appli (null = plus de pente : retour à plat).
+  Future<void> follow(double? appGrade);
+}
+
 /// Elite Rizer : direction (angle en flottant 32 bits sur 347b0030, sans défi) et
 /// pente réelle (écriture sur 347b0020, voir sensors/incline.dart).
 /// Le Rizer répond à chaque commande sur 347b0021 (indications) : [0x80, commande, code],
 /// code 2 = fait ; et donne sa pente réelle sur 347b0022 : octet 1 = 100 + 2 × pente %.
-class EliteRizerDriver extends ControllerDriver implements InclineSink {
+class EliteRizerDriver extends ControllerDriver implements InclineSink, GradeFollower {
   static Guid _elite(String n) => Guid('347b$n-7635-408b-8918-8ff3949ce592');
   static final service = _elite('0001');
   static final write = _elite('0020');
@@ -220,12 +235,17 @@ class EliteRizerDriver extends ControllerDriver implements InclineSink {
   static const ackTimeout = Duration(seconds: 1);
 
   /// Pente où le Rizer dit être, en % (null = pas encore reçue).
+  @override
   final ValueNotifier<double?> reportedGrade = ValueNotifier(null);
+
+  @override
+  String get shortName => 'Elite Rizer';
 
   /// Le Rizer refuse les pentes parce qu'il est verrouillé (LED rouge).
   final ValueNotifier<bool> locked = ValueNotifier(false);
 
   /// Ligne à écrire dans le journal (refus, verrouillage), ou null.
+  @override
   String? lastRefusal;
 
   Completer<int?>? _ack;
@@ -367,6 +387,153 @@ class EliteRizerDriver extends ControllerDriver implements InclineSink {
   }
 
   /// Suit la pente de l'appli (null = plus de pente : retour à plat).
+  @override
+  Future<void> follow(double? appGrade) async {
+    final g = follower.next(appGrade);
+    if (g != null && await writeGrade(g)) follower.sent(g);
+  }
+}
+
+/// Tacx Alpine (bêta) : simulateur de pente avec fourche qui tourne, appareil Bluetooth
+/// à côté du trainer. Direction sur fe031008 : [drapeaux, int16 petit-boutiste en
+/// dixièmes de % du braquage, négatif à gauche]. Pente voulue écrite sur fe03a00f
+/// (voir sensors/incline.dart), réponse [0x20, 0x1b, code] (1 = fait) ; pente où il
+/// est sur fe031007 : [drapeaux, mode, int16 petit-boutiste en dixièmes de %].
+class TacxAlpineDriver extends ControllerDriver implements InclineSink, GradeFollower {
+  static Guid _tacx(String n) => Guid('fe03$n-17d0-470a-8798-4ad3e1c1f35b');
+  static final statusService = _tacx('1000');
+  static final setpoint = _tacx('1007');
+  static final steering = _tacx('1008');
+  static final settingsService = _tacx('a000');
+  static final control = _tacx('a00f');
+
+  static const replyOpcode = 0x20;
+  static const setInclineOpcode = 0x1b;
+  static const replyDone = 0x01;
+  static const ackTimeout = Duration(seconds: 1);
+
+  /// « Alpine 12345 » ou « Tacx Alpine 12345 » : d'autres marques vendent des appareils
+  /// Bluetooth appelés Alpine (autoradios…), le numéro est donc exigé.
+  static bool matchesName(String upperName) => RegExp(r'^(TACX )?ALPINE \d+$').hasMatch(upperName.trim());
+
+  /// Braquage en % (positif = à gauche, comme le reste de ShiftLink), ou null.
+  static double? steeringPercent(Uint8List b) =>
+      b.length < 3 ? null : -ByteData.sublistView(b).getInt16(1, Endian.little) / 10;
+
+  /// Pente où l'Alpine dit être, en %, ou null.
+  static double? gradeReported(Uint8List b) =>
+      b.length < 4 ? null : ByteData.sublistView(b).getInt16(2, Endian.little) / 10;
+
+  /// Code de la réponse à la commande de pente, ou null si ce n'en est pas une.
+  static int? ackCode(Uint8List b) =>
+      b.length >= 3 && b[0] == replyOpcode && b[1] == setInclineOpcode ? b[2] : null;
+
+  static String ackName(int code) => switch (code) {
+    2 => 'non prise en charge',
+    3 => 'valeur refusée',
+    4 => 'échec',
+    _ => 'code $code',
+  };
+
+  @override
+  final ValueNotifier<double?> reportedGrade = ValueNotifier(null);
+  @override
+  String? lastRefusal;
+
+  /// Seuil en % du braquage pour tourner.
+  final gate = SteeringGate(15);
+  final follower = InclineFollower(max: 25);
+  BluetoothCharacteristic? _control;
+  Completer<int?>? _ack;
+
+  /// Dernier braquage mesuré, en % (positif = gauche).
+  double angle = 0;
+
+  @override
+  String get typeId => 'tacxAlpine';
+  @override
+  String get label => tr('Tacx Alpine (bêta)');
+  @override
+  String get shortName => 'Tacx Alpine';
+  @override
+  List<ControllerButton> get buttons => _steerButtons;
+  @override
+  Map<String, String> get defaultClicks => _steerDefaults;
+  @override
+  String get hint => tr('L’avant du vélo suit la pente de l’appli, la fourche sert à tourner.');
+
+  @override
+  List<Subscription> get subscriptions => [
+    Subscription(statusService, steering),
+    Subscription(statusService, setpoint, optional: true),
+    Subscription(settingsService, control, optional: true),
+  ];
+
+  @override
+  Future<void> afterSubscribe(BluetoothDevice device, List<BluetoothService> services) async {
+    _control = services
+        .where((s) => s.uuid == settingsService)
+        .expand((s) => s.characteristics)
+        .where((c) => c.uuid == control)
+        .firstOrNull;
+    follower.reset();
+  }
+
+  @override
+  void reset() {
+    super.reset();
+    gate.reset();
+    _control = null;
+    reportedGrade.value = null;
+    _ack?.complete(null);
+    _ack = null;
+  }
+
+  @override
+  List<ButtonEvent> decode(Guid c, Uint8List bytes) {
+    if (c == control) {
+      final code = ackCode(bytes);
+      final pending = _ack;
+      if (code != null && pending != null && !pending.isCompleted) pending.complete(code);
+      return const [];
+    }
+    if (c == setpoint) {
+      reportedGrade.value = gradeReported(bytes) ?? reportedGrade.value;
+      return const [];
+    }
+    if (c != steering) return const [];
+    final a = steeringPercent(bytes);
+    if (a == null) return const [];
+    angle = a;
+    return gate.update(a);
+  }
+
+  @override
+  Future<bool> writeGrade(double percent) async {
+    final w = _control;
+    if (w == null) return false;
+    _ack?.complete(null);
+    final ack = _ack = Completer<int?>();
+    try {
+      await w.write(alpineGradeCommand(percent), withoutResponse: !w.properties.write);
+    } catch (_) {
+      if (identical(_ack, ack)) _ack = null;
+      return false;
+    }
+    final code = await ack.future.timeout(ackTimeout, onTimeout: () => null);
+    if (identical(_ack, ack)) _ack = null;
+    return handleAck(code, percent);
+  }
+
+  /// true si la pente est faite (ou sans réponse). Sinon prépare une ligne de journal.
+  @visibleForTesting
+  bool handleAck(int? code, double percent) {
+    if (code == null || code == replyDone) return true;
+    lastRefusal = 'pente ${percent.toStringAsFixed(1)} % refusée (${ackName(code)})';
+    return false;
+  }
+
+  @override
   Future<void> follow(double? appGrade) async {
     final g = follower.next(appGrade);
     if (g != null && await writeGrade(g)) follower.sent(g);

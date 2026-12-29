@@ -4,6 +4,7 @@
 import 'dart:math' as math;
 
 import '../i18n.dart';
+import '../units.dart';
 
 /// Un point du parcours : distance depuis le départ (m), altitude (m), position GPS.
 class RoutePoint {
@@ -195,7 +196,7 @@ class GpxRoute {
 
   String get title => name;
   String get subtitle =>
-      tr('{0} km · {1} m de D+', [(length / 1000).toStringAsFixed(1).replaceAll('.', ','), climbing.round()]);
+      tr('{0} · {1} m de D+', [distanceText(length), climbing.round()]);
 }
 
 /// État d'un parcours en cours.

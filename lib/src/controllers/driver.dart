@@ -61,8 +61,25 @@ abstract class ControllerDriver {
   /// (Les palettes Zwift étaient un seul bouton avant d'être séparées en deux sens.)
   String? legacyButtonOf(String buttonId) => null;
 
+  /// Réglages des boutons propres à une manette (identifiant de l'appareil), quand le
+  /// cycliste lui a donné un nom : deux manettes du même modèle se règlent alors à part.
+  String? scope;
+
+  /// Clé des réglages des boutons : le modèle, ou le modèle et l'appareil.
+  String get keymapId => scope == null ? typeId : '$typeId@$scope';
+
   /// Action par défaut d'un double clic (SRAM AXS).
   Map<String, String> get defaultDoubles => const {};
+
+  /// Boutons à course analogique (palettes Zwift) : seuls eux peuvent servir à
+  /// « regarder sur le côté », qui suit la course et non l'appui.
+  Set<String> get analogButtons => const {};
+
+  /// Côté ('left' ou 'right') d'un bouton analogique, ou null.
+  String? analogSideOf(String buttonId) => null;
+
+  /// Appelé à chaque trame avec la course des palettes, de 0 (au repos) à 1 (à fond).
+  void Function(String side, double travel)? onPaddle;
 
   /// La manette signale-t-elle le relâchement des boutons ? Sinon pas d'appui long.
   bool get reportsRelease => true;

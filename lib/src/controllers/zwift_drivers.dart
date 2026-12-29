@@ -213,6 +213,9 @@ class ZwiftClickDriver extends _ZwiftController {
 /// que Zwift lit comme un freinage ; pas encore vérifié sur une vraie manette.
 bool zwiftPaddleInward({required bool right, required int value}) => right ? value < 0 : value > 0;
 
+/// Course d'une palette Zwift (valeur −100 à 100), de 0 au repos à 1 à fond.
+double paddleTravel(int value) => (value.abs() / 100).clamp(0.0, 1.0);
+
 /// Boutons séparés des palettes : ancien identifiant (un seul sens) de chacun.
 const _paddleLegacy = {
   'paddleIn': 'paddle',
@@ -275,6 +278,12 @@ class ZwiftPlayDriver extends _ZwiftController {
   int get buttonMessage => ZwiftIds.playMsg;
 
   @override
+  Set<String> get analogButtons => const {'paddleIn', 'paddleOut'};
+
+  @override
+  String? analogSideOf(String buttonId) => analogButtons.contains(buttonId) ? (left ? 'left' : 'right') : null;
+
+  @override
   Set<String> pressedButtons(Uint8List body) {
     final f = _pbInts(body);
     final face = left ? _leftFace : _rightFace;
@@ -286,6 +295,7 @@ class ZwiftPlayDriver extends _ZwiftController {
     if (_down(f, 7)) out.add('power');
     // La palette compte comme appuyée seulement à fond.
     final paddle = _unzigzag(f[8] ?? 0);
+    onPaddle?.call(left ? 'left' : 'right', paddleTravel(paddle));
     if (paddle.abs() >= 100) out.add(zwiftPaddleInward(right: !left, value: paddle) ? 'paddleIn' : 'paddleOut');
     return out;
   }
@@ -391,26 +401,43 @@ class ZwiftRideDriver extends _ZwiftController {
   String? legacyButtonOf(String buttonId) => _paddleLegacy[buttonId];
 
   @override
+  Set<String> get analogButtons => const {'paddleLeftIn', 'paddleLeftOut', 'paddleRightIn', 'paddleRightOut'};
+
+  @override
+  String? analogSideOf(String buttonId) => !analogButtons.contains(buttonId)
+      ? null
+      : buttonId.startsWith('paddleLeft')
+      ? 'left'
+      : 'right';
+
+  @override
   Set<String> pressedButtons(Uint8List body) {
     var mask = -1; // aucun bouton si le champ manque
     final out = <String>{};
+    final travel = {'left': 0.0, 'right': 0.0};
     for (final field in _pbFields(body)) {
       if (field.number == 1 && field.value != null) mask = field.value!;
       if (field.number == 3 && field.data != null) {
         final p = _pbInts(field.data!);
         final value = _unzigzag(p[2] ?? 0);
-        if (value.abs() < paddleThreshold) continue;
         final side = switch (p[1] ?? 0) {
           0 => 'paddleLeft',
           1 => 'paddleRight',
           _ => null,
         };
         if (side == null) continue;
+        travel[side == 'paddleLeft' ? 'left' : 'right'] = paddleTravel(value);
+        if (value.abs() < paddleThreshold) continue;
         out.add(zwiftPaddleInward(right: side == 'paddleRight', value: value) ? '${side}In' : '${side}Out');
       }
     }
     for (var bit = 0; bit < _bitOrder.length; bit++) {
       if ((mask >> bit) & 1 == 0) out.add(_bitOrder[bit]);
+    }
+    // Palettes absentes de la trame : au repos.
+    if (onPaddle case final report?) {
+      report('left', travel['left']!);
+      report('right', travel['right']!);
     }
     return out;
   }
@@ -460,6 +487,10 @@ class ZwiftClickV2Driver extends ZwiftRideDriver {
 
   @override
   Map<String, String> get defaultClicks => const {'shiftUpRight': 'shiftUp', 'shiftUpLeft': 'shiftDown'};
+
+  /// Pas de palettes sur la Click v2.
+  @override
+  Set<String> get analogButtons => const {};
 }
 
 /// Zwift Click v2, côté droit seul : pas de déverrouillage dans Zwift.

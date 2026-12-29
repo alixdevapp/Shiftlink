@@ -37,6 +37,7 @@ enum ShiftAction {
   steerRight('Tourner à droite', Icons.turn_right, ActionGroup.ride, hold: true),
   uturn('Demi-tour', Icons.u_turn_left, ActionGroup.ride),
   brake('Freiner', Icons.front_hand_outlined, ActionGroup.ride, hold: true),
+  lookAround('Regarder sur le côté', Icons.threesixty, ActionGroup.ride),
   navUp('Haut', Icons.keyboard_arrow_up, ActionGroup.game),
   navDown('Bas', Icons.keyboard_arrow_down, ActionGroup.game),
   navLeft('Gauche', Icons.keyboard_arrow_left, ActionGroup.game),

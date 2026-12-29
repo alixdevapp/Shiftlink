@@ -537,3 +537,70 @@ class OnelapKeyDriver extends ControllerDriver {
     return out;
   }
 }
+
+/// Wattbike Atom (bêta) : vélo connecté, home trainer (FTMS, relié à part) et manettes.
+/// Service b4cc1223, notifications b4cc1224 : [séquence, modèle, commande, données…].
+/// Commande 0xC9 = bouton : octet 3 = bouton (0x01 action, 0x02 +, 0x04 −),
+/// octet 4 = geste (0x01 appui, 0x02 double appui, 0x04 appui long). Le vélo dit
+/// lui-même le geste : l'appui long devient un bouton à part. La commande 0xB6 donne
+/// la vitesse du vélo quand il change seul (réglage de l'app Wattbike) : ignorée ici.
+class WattbikeAtomDriver extends ControllerDriver {
+  static final service = Guid('b4cc1223-bc02-4cae-adb9-1217ad2860d1');
+  static final characteristic = Guid('b4cc1224-bc02-4cae-adb9-1217ad2860d1');
+
+  static const buttonCommand = 0xC9;
+  static const _byCode = {0x01: 'action', 0x02: 'plus', 0x04: 'minus'};
+  static const click = 0x01, doubleClick = 0x02, longPress = 0x04;
+
+  /// Le nom annoncé est « WattbikeAtom » suivi du numéro de série.
+  static bool matchesName(String upperName) =>
+      upperName.startsWith('WATTBIKEATOM') || upperName.startsWith('WATTBIKE ATOM');
+
+  /// Bouton et geste d'une trame, ou null (données de sortie, autre réponse, trop courte).
+  static (String, int)? parse(Uint8List b) {
+    if (b.length < 5 || b[2] != buttonCommand) return null;
+    final id = _byCode[b[3]];
+    final gesture = b[4];
+    if (id == null || (gesture != click && gesture != doubleClick && gesture != longPress)) return null;
+    return (id, gesture);
+  }
+
+  @override
+  String get typeId => 'wattbikeAtom';
+  @override
+  String get label => tr('Wattbike Atom (bêta)');
+  @override
+  List<ControllerButton> get buttons => const [
+    ControllerButton('plus', 'Manette +'),
+    ControllerButton('minus', 'Manette −'),
+    ControllerButton('action', 'Bouton du milieu'),
+    ControllerButton('plusLong', 'Manette + (appui long)'),
+    ControllerButton('minusLong', 'Manette − (appui long)'),
+    ControllerButton('actionLong', 'Bouton du milieu (appui long)'),
+  ];
+  @override
+  Map<String, String> get defaultClicks => const {'plus': 'shiftUp', 'minus': 'shiftDown'};
+  @override
+  bool get reportsRelease => false;
+  @override
+  String get hint => tr(
+    'Dans l’app Wattbike, laisse les manettes envoyer des appuis (pas changer la vitesse du vélo). Le vélo reste aussi le home trainer.',
+  );
+
+  @override
+  List<Subscription> get subscriptions => [Subscription(service, characteristic)];
+
+  @override
+  List<ButtonEvent> decode(Guid c, Uint8List bytes) {
+    final hit = parse(bytes);
+    if (hit == null) return const [];
+    final (id, gesture) = hit;
+    return switch (gesture) {
+      longPress => tap('${id}Long'),
+      // Le vélo a vu le double appui : deux appuis tout de suite, que ShiftLink lit
+      // comme un double appui (ou deux vitesses si rien n'est réglé pour le double).
+      doubleClick => [...tap(id), ...tap(id)],
+      _ => tap(id),
+    };
+  }
+}

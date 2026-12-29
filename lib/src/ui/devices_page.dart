@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../controller_manager.dart';
-import '../controllers/steering_drivers.dart' show EliteRizerDriver;
+import '../controllers/steering_drivers.dart' show EliteRizerDriver, GradeFollower;
 import '../i18n.dart';
 import '../installed_apps.dart';
 import '../sensors/headwind.dart';
@@ -20,6 +20,43 @@ import 'settings_page.dart' show SteeringTuner;
 import 'trainer_tools.dart';
 import 'tv_remote_card.dart';
 import 'widgets.dart';
+
+/// Nom au choix pour une manette (deux manettes du même modèle se règlent alors à part).
+Future<void> renameControllerDialog(BuildContext context, AppState app, ConnectedController c) async {
+  final field = TextEditingController(text: c.name);
+  final name = await showDialog<String>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text(tr('Nom de la manette')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: field,
+            autofocus: true,
+            maxLength: AppState.maxControllerName,
+            decoration: InputDecoration(hintText: c.advertisedName),
+            onSubmitted: (v) => Navigator.pop(d, v),
+          ),
+          Text(
+            tr('Avec un nom, ses boutons se règlent à part des autres {0}. Laisse vide pour revenir à « {1} ».', [
+              c.driver.label,
+              c.advertisedName,
+            ]),
+            style: Theme.of(d).textTheme.bodySmall,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Annuler'))),
+        FilledButton(onPressed: () => Navigator.pop(d, field.text), child: Text(tr('OK'))),
+      ],
+    ),
+  );
+  field.dispose();
+  if (name != null) await app.renameController(c, name);
+}
 
 /// Choix de l'appli d'entraînement dans une feuille.
 Future<void> pickTarget(BuildContext context, AppState app) async {
@@ -281,6 +318,12 @@ class _ControllerCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (c.isBluetooth)
+                    IconButton(
+                      tooltip: tr('Renommer'),
+                      icon: Icon(Icons.edit_rounded, color: cs.onSurfaceVariant),
+                      onPressed: () => renameControllerDialog(context, app, c),
+                    ),
                   IconButton(
                     tooltip: tr('Oublier'),
                     icon: Icon(Icons.close_rounded, color: cs.onSurfaceVariant),
@@ -357,15 +400,17 @@ class _ControllerCard extends StatelessWidget {
                           ),
                         ),
                 ),
-              if (c.driver case final EliteRizerDriver rizer)
+              if (c.driver case final GradeFollower follower)
                 ValueListenableBuilder<double?>(
-                  valueListenable: rizer.reportedGrade,
+                  valueListenable: follower.reportedGrade,
                   builder: (_, g, _) => g == null
                       ? const SizedBox.shrink()
                       : Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
-                            tr('Pente du Rizer : {0} %', [g.toStringAsFixed(1)]),
+                            follower is EliteRizerDriver
+                                ? tr('Pente du Rizer : {0} %', [g.toStringAsFixed(1)])
+                                : tr('Pente de l’Alpine : {0} %', [g.toStringAsFixed(1)]),
                             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                           ),
                         ),

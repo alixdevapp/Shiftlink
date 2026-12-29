@@ -19,11 +19,13 @@ const supportedControllers = [
   'Zwift Play (firmware 2)',
   'Elite Square',
   'Elite Rizer (direction et pente, bêta)',
+  'Tacx Alpine (direction et pente, bêta)',
   'WHEELTOP EDS (OX, TX, bêta)',
   'Shimano Di2 (canaux D-Fly)',
   'SRAM AXS',
   'Wahoo KICKR Bike, KICKR Bike Shift et Pro',
   'Tacx NEO Bike, Smart et Plus (manettes et boutons, bêta)',
+  'Wattbike Atom (manettes et bouton, bêta)',
   'Elite Sterzo Smart (direction)',
   'Wahoo KICKR Climb (pente réelle, bêta, dans les accessoires)',
   'Ce téléphone sur le guidon (direction, option dans les réglages)',
@@ -80,6 +82,7 @@ Match? identify(ScanResult r) {
 
   // Le vélo Tacx annonce aussi FTMS : on le reconnaît à son nom, avant tout le reste.
   if (TacxNeoBikeDriver.matchesName(name)) return Match.driver(TacxNeoBikeDriver());
+  if (WattbikeAtomDriver.matchesName(name)) return Match.driver(WattbikeAtomDriver());
   if (name.startsWith('THINK VS') || services.contains(ThinkRiderVs200Driver.service)) {
     return Match.driver(ThinkRiderVs200Driver());
   }
@@ -89,6 +92,7 @@ Match? identify(ScanResult r) {
   // Le Sterzo et le Rizer partagent le service Elite du Square : on les reconnaît à leur nom.
   if (name.startsWith('STERZO')) return Match.driver(EliteSterzoDriver());
   if (name.startsWith('RIZER')) return Match.driver(EliteRizerDriver());
+  if (TacxAlpineDriver.matchesName(name)) return Match.driver(TacxAlpineDriver());
   if (WheeltopEdsDriver.typeFromAdvertisement(adv.manufacturerData) case final type?) {
     return Match.driver(WheeltopEdsDriver(type));
   }

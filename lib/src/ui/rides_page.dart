@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../net/send_target.dart';
 import '../ride/ride_history.dart';
 import '../ride/ride_recorder.dart';
+import '../units.dart';
 import 'stats_page.dart';
 import 'widgets.dart';
 
@@ -153,7 +154,7 @@ class _RidesPageState extends State<RidesPage> {
                       children: [
                         _Big(value: '${rides.length}', label: tr('sorties')),
                         _Big(value: clock(total), label: tr('en tout')),
-                        _Big(value: (km / 1000).toStringAsFixed(0), label: 'km'),
+                        _Big(value: distanceValue(km).toStringAsFixed(0), label: distanceUnit),
                       ],
                     ),
                   ),
@@ -244,7 +245,7 @@ class _RideCard extends StatelessWidget {
                           stat(
                             Icons.route_outlined,
                             Tones.teal,
-                            '${(r.distance / 1000).toStringAsFixed(1).replaceAll('.', ',')} km',
+                            distanceText(r.distance),
                           ),
                         if (r.avgPower != null)
                           stat(Icons.bolt_rounded, Tones.orange, tr('{0} W moy. · {1} max', [r.avgPower, r.maxPower])),

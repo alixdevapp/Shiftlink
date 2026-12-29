@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../i18n.dart';
+import '../trainer/proxy.dart' show Terrain;
 import '../trainer/workout.dart';
+import '../units.dart';
 import 'brand.dart';
 import 'ride_extras.dart';
 import 'widgets.dart';
@@ -425,6 +427,118 @@ class _FixedErgCardState extends State<FixedErgCard> {
                               : null,
                           icon: const Icon(Icons.play_arrow_rounded),
                           label: Text(tr('Démarrer l’ERG')),
+                        ),
+                ),
+                if (!can && running == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      tr('Connecte le home trainer à ShiftLink (et pas à une appli) pour démarrer.'),
+                      style: const TextStyle(color: Tones.orange),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Terrain libre : tu règles la pente et le vent, ShiftLink fait les vitesses.
+class TerrainCard extends StatefulWidget {
+  final AppState app;
+  const TerrainCard({super.key, required this.app});
+
+  @override
+  State<TerrainCard> createState() => _TerrainCardState();
+}
+
+class _TerrainCardState extends State<TerrainCard> {
+  Terrain _draft = const Terrain();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.app.proxy;
+    return ValueListenableBuilder<Terrain?>(
+      valueListenable: p.terrain,
+      builder: (context, running, _) {
+        final t = running ?? _draft;
+        final can = p.canRunAlone;
+        void change(Terrain next) {
+          if (running != null) {
+            p.setTerrain(next);
+          } else {
+            setState(() => _draft = next);
+          }
+        }
+
+        final cs = Theme.of(context).colorScheme;
+        String grade(double g) => '${g > 0 ? '+' : ''}${g.toStringAsFixed(1).replaceAll('.', ',')} %';
+        // Le sens dans le libellé, la force dans le chiffre : lisible même en grand texte.
+        String windLabel(double w) => w == 0 ? tr('Vent') : (w > 0 ? tr('Vent de face') : tr('Vent de dos'));
+        String wind(double w) => w == 0 ? tr('Pas de vent') : '${speedValue(w.abs()).round()} $speedUnit';
+        Widget row(String label, String value, VoidCallback? minus, VoidCallback? plus) => Row(
+          children: [
+            Expanded(child: Text(label, style: TextStyle(color: cs.onSurfaceVariant))),
+            IconButton.filledTonal(tooltip: tr('Moins'), onPressed: minus, icon: const Icon(Icons.remove_rounded)),
+            SizedBox(
+              width: 120,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              ),
+            ),
+            IconButton.filledTonal(tooltip: tr('Plus'), onPressed: plus, icon: const Icon(Icons.add_rounded)),
+          ],
+        );
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.landscape_rounded, color: Brand.orange),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(tr('Terrain libre'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr('Choisis la pente et le vent. Tes vitesses ShiftLink font le reste, comme sur la route.'),
+                  style: TextStyle(color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: 8),
+                row(
+                  tr('Pente'),
+                  grade(t.grade),
+                  t.grade > Terrain.minGrade ? () => change(t.stepGrade(-1)) : null,
+                  t.grade < Terrain.maxGrade ? () => change(t.stepGrade(1)) : null,
+                ),
+                row(
+                  windLabel(t.windKmh),
+                  wind(t.windKmh),
+                  t.windKmh > -Terrain.maxWindKmh ? () => change(t.stepWind(-1)) : null,
+                  t.windKmh < Terrain.maxWindKmh ? () => change(t.stepWind(1)) : null,
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: running != null
+                      ? OutlinedButton.icon(
+                          onPressed: p.stopTerrain,
+                          icon: const Icon(Icons.stop_rounded),
+                          label: Text(tr('Arrêter')),
+                        )
+                      : FilledButton.icon(
+                          onPressed: can ? () => p.startTerrain(t) : null,
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: Text(tr('Rouler')),
                         ),
                 ),
                 if (!can && running == null)

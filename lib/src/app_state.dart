@@ -55,6 +55,7 @@ import 'trainer/route.dart';
 import 'trainer/trainer_client.dart' show TrainerCandidate;
 import 'trainer/workout.dart';
 import 'training_plans.dart';
+import 'units.dart';
 import 'voice.dart';
 import 'whoosh_link.dart';
 
@@ -295,19 +296,20 @@ class AppState extends ChangeNotifier {
 
   void _ensureInclineTimer() => _inclineTimer ??= Timer.periodic(const Duration(seconds: 1), (_) => _driveIncline());
 
-  /// Une fois par seconde : la pente de l'appli part vers le KICKR Climb et l'Elite Rizer.
+  /// Une fois par seconde : la pente de l'appli part vers le KICKR Climb, l'Elite Rizer et le Tacx Alpine.
   void _driveIncline() {
     final grade = proxy.appGrade.value;
     unawaited(climb.follow(grade));
     for (final c in controllers.controllers.value) {
       final d = c.driver;
-      if (d is EliteRizerDriver && c.state.value == LinkState.connected) {
+      if (d is GradeFollower && c.state.value == LinkState.connected) {
+        final f = d as GradeFollower;
         unawaited(
-          d.follow(grade).then((_) {
-            final refused = d.lastRefusal;
+          f.follow(grade).then((_) {
+            final refused = f.lastRefusal;
             if (refused != null) {
-              d.lastRefusal = null;
-              log('Elite Rizer : $refused');
+              f.lastRefusal = null;
+              log('${f.shortName} : $refused');
             }
           }),
         );
@@ -592,9 +594,10 @@ class AppState extends ChangeNotifier {
       }
       final h = seconds ~/ 3600, m = (seconds % 3600) ~/ 60;
       final duration = h > 0 ? '${h}h${m.toString().padLeft(2, '0')}' : '${m}min';
-      final km = (meters / 1000).toStringAsFixed(1).replaceAll('.', ',');
+      final km = distanceNumber(meters);
       await HomeWidget.saveWidgetData('weeklyDuration', duration);
       await HomeWidget.saveWidgetData('weeklyKm', km);
+      await HomeWidget.saveWidgetData('weeklyUnit', distanceUnit);
       await HomeWidget.saveWidgetData('weeklyRides', rides);
       await HomeWidget.updateWidget(name: 'WeeklyWidget', androidName: 'WeeklyWidget');
     } catch (_) {}
@@ -623,10 +626,52 @@ class AppState extends ChangeNotifier {
     });
   }
 
+  static const maxControllerName = 30;
+
+  String _controllerNameKey(ConnectedController c) => 'ctrlName.${c.device.remoteId.str}';
+
+  /// Remet le nom choisi par le cycliste sur une manette qui vient d'apparaître.
+  void _applyControllerName(ConnectedController c) {
+    final saved = prefs?.getString(_controllerNameKey(c))?.trim();
+    if (saved == null || saved.isEmpty || !c.isBluetooth) return;
+    c.name = saved;
+    c.driver.scope = c.device.remoteId.str;
+  }
+
+  /// Donne un nom à une manette. Ses boutons se règlent alors à part des autres manettes
+  /// du même modèle (en partant de leurs réglages). Un nom vide remet celui d'origine.
+  Future<void> renameController(ConnectedController c, String name) async {
+    if (!c.isBluetooth) return;
+    var n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (n.length > maxControllerName) n = n.substring(0, maxControllerName).trim();
+    final id = c.device.remoteId.str;
+    if (n.isEmpty || n == c.advertisedName) {
+      await prefs?.remove(_controllerNameKey(c));
+      c.name = c.advertisedName;
+      c.driver.scope = null;
+    } else {
+      final p = prefs;
+      if (c.driver.scope == null && p != null) {
+        // Réglages de chaque appli : la manette garde ceux qu'elle avait partout.
+        for (final t in TargetApp.values) {
+          await (t == target ? keymap : Keymap(p, t.name)).copyToScope(c.driver, id);
+        }
+      }
+      await prefs?.setString(_controllerNameKey(c), n);
+      c.name = n;
+      c.driver.scope = id;
+    }
+    _engines.remove(id)?.releaseAll();
+    log('Manette renommée : ${c.name}');
+    notifyListeners();
+  }
+
   /// Suit la pile et la connexion de chaque nouvelle manette.
   void _watchControllers() {
     for (final c in controllers.controllers.value) {
       if (!_watched.add(c)) continue;
+      _applyControllerName(c);
+      c.driver.onPaddle = (side, travel) => onPaddle(c, side, travel);
       void onBattery() {
         final level = c.battery.value;
         if (level == null) return;
@@ -966,7 +1011,11 @@ class AppState extends ChangeNotifier {
     final now = DateTime.now();
     if (!ride.recording.value) {
       // Séance, parcours ou ERG lancés dans ShiftLink : enregistrés aussi, quelle que soit l'appli choisie.
-      final alone = proxy.workout.value != null || proxy.routeRun.value != null || proxy.fixedErg.value != null;
+      final alone =
+          proxy.workout.value != null ||
+          proxy.routeRun.value != null ||
+          proxy.fixedErg.value != null ||
+          proxy.terrain.value != null;
       if (!autoRecord || (target.transport != Transport.proxy && !alone) || !proxy.active || !pedaling) {
         _pedalSince = null;
         return;
@@ -1082,7 +1131,20 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _applyLanguage() => setLanguage(language, PlatformDispatcher.instance.locale.languageCode);
+  void _applyLanguage() {
+    setLanguage(language, PlatformDispatcher.instance.locale.languageCode);
+    useMiles.value = miles;
+  }
+
+  /// Vitesses en mph et distances en miles plutôt qu'en km.
+  bool get miles => prefs?.getBool('units.miles') ?? false;
+
+  Future<void> setMiles(bool v) async {
+    await prefs?.setBool('units.miles', v);
+    useMiles.value = v;
+    notifyListeners();
+    unawaited(refreshWeeklyWidget());
+  }
 
   bool get onboarded => prefs?.getBool('onboarded') ?? false;
   bool get invert => prefs?.getBool('invert') ?? false;
@@ -1304,7 +1366,7 @@ class AppState extends ChangeNotifier {
             'cadence' => tr('{0} tr/min', [d.cadence?.round() ?? '–']),
             'erg' when erg != null => tr('ERG {0} W', [erg]),
             'ratio' => g.label(),
-            'speed' when p.rideSpeedKmh != null => '${p.rideSpeedKmh!.toStringAsFixed(1).replaceAll('.', ',')} km/h',
+            'speed' when p.rideSpeedKmh != null => speedText(p.rideSpeedKmh!),
             'hr' when heartRate.bpm.value != null => '${heartRate.bpm.value} bpm',
             _ => null,
           },
@@ -2223,7 +2285,7 @@ class AppState extends ChangeNotifier {
     _watchSensorBattery('cadence', cadenceSensor.battery, cadenceSensor.name);
     _watchSensorBattery('power', powerSensor.battery, powerSensor.name);
     controllers.controllers.addListener(() {
-      if (controllers.controllers.value.any((c) => c.driver is EliteRizerDriver)) _ensureInclineTimer();
+      if (controllers.controllers.value.any((c) => c.driver is GradeFollower)) _ensureInclineTimer();
     });
     proxy.trainer.state.addListener(_onTrainerState);
     controllers.controllers.addListener(_watchControllers);
@@ -2470,7 +2532,12 @@ class AppState extends ChangeNotifier {
         if (phase != Phase.end) {
           lastFired.value = FiredAction(c.driver, id, g, a);
         }
-        perform(a, phase);
+        final count = prefs == null ? 1 : keymap.countFor(c.driver, id, g);
+        if (count > 1 && phase != Phase.end) {
+          shiftMany(a == ShiftAction.shiftUp ? 1 : -1, count);
+        } else {
+          perform(a, phase);
+        }
       },
     );
     engine.onEvent(e);
@@ -2478,6 +2545,31 @@ class AppState extends ChangeNotifier {
 
   /// Simule un bouton de manette (écran des boutons, tests).
   void simulateButton(ConnectedController c, ButtonEvent e) => _onButton(c, e);
+
+  /// Course des palettes réglées sur « regarder sur le côté », par manette et côté
+  /// (négatif = à gauche).
+  final Map<String, double> _look = {};
+
+  /// Course d'une palette : si elle est réglée sur « regarder sur le côté » et que
+  /// l'appli OpenBikeControl le gère, la vue suit la palette (0x1C).
+  @visibleForTesting
+  void onPaddle(ConnectedController c, String side, double travel) {
+    if (target.transport != Transport.obc || !obc.wantsLookAround) {
+      _look.clear();
+      return;
+    }
+    final d = c.driver;
+    final looks = d.analogButtons.any(
+      (b) => d.analogSideOf(b) == side && keymap.actionFor(d, b, Gesture.click) == ShiftAction.lookAround,
+    );
+    final key = '${c.device.remoteId.str}/$side';
+    if (looks) {
+      _look[key] = side == 'left' ? -travel : travel;
+    } else if (_look.remove(key) == null) {
+      return;
+    }
+    obc.lookAround(ObcProtocol.lookAmount(_look.values));
+  }
 
   /// Actions qu'on peut choisir pour l'appli et le mode actuels.
   Set<ShiftAction> get supportedActions {
@@ -2493,6 +2585,7 @@ class AppState extends ChangeNotifier {
         out.addAll(WhooshLinkServer.controls.map(ShiftAction.byName).nonNulls);
       case Transport.obc:
         out.addAll(ObcServer.buttons.keys.map(ShiftAction.byName).nonNulls);
+        out.add(ShiftAction.lookAround);
       case Transport.zwiftRide:
         out.addAll(ZwiftRideEmulator.actions.keys.map(ShiftAction.byName).nonNulls);
       case Transport.keyboard:
@@ -2525,6 +2618,8 @@ class AppState extends ChangeNotifier {
   /// Exécute une action. Renvoie false si elle n'a pas pu partir.
   bool perform(ShiftAction a, [Phase phase = Phase.once]) {
     final end = phase == Phase.end;
+    // La palette ne presse rien : sa course part à part (voir onPaddle).
+    if (a == ShiftAction.lookAround) return true;
     if (a == ShiftAction.fanUp || a == ShiftAction.fanDown) {
       if (end) return true;
       if (!fan.isConnected) {
@@ -2545,7 +2640,7 @@ class AppState extends ChangeNotifier {
     }
     if (a == ShiftAction.ergPreset1 || a == ShiftAction.ergPreset2) {
       if (end) return true;
-      return setErgPreset(a == ShiftAction.ergPreset1 ? shifting.ergPreset1 : shifting.ergPreset2);
+      return setErgPreset(shifting.ergPresetWatts(a == ShiftAction.ergPreset1 ? 1 : 2, ftp));
     }
     if ((a == ShiftAction.ergUp || a == ShiftAction.ergDown) && proxy.powerLock.value != null) {
       if (end) return true;
@@ -2836,7 +2931,7 @@ class AppState extends ChangeNotifier {
     var atLimit = false;
     // Parcours ShiftLink : c'est ShiftLink qui pilote le trainer, donc ses vitesses,
     // même si l'appli choisie (MyWhoosh, Rouvy…) a d'habitude les siennes.
-    final alone = proxy.routeRun.value != null;
+    final alone = proxy.routeRun.value != null || proxy.terrain.value != null;
     final sent = switch (target.transport) {
       _ when alone => () {
         atLimit = !proxy.shift(delta);
@@ -2862,6 +2957,19 @@ class AppState extends ChangeNotifier {
     if (voice && isProxy && sent && !demo) _voice.gear(() => proxy.gear.value);
     if (!sent) log('Vitesse ${delta > 0 ? '+1' : '−1'} non envoyée : ${target.label} n’est pas connecté');
     notifyListeners();
+  }
+
+  /// Écart entre deux vitesses d'un même appui : chaque appli reçoit des appuis séparés.
+  static const multiShiftGap = Duration(milliseconds: 150);
+
+  /// Passe [count] vitesses d'un coup dans le sens [direction] (1 plus dur, −1 plus facile).
+  void shiftMany(int direction, int count) {
+    final dir = direction >= 0 ? 1 : -1;
+    final n = count.clamp(1, Keymap.maxShiftCount);
+    shift(dir);
+    for (var i = 1; i < n; i++) {
+      Timer(multiShiftGap * i, () => shift(dir));
+    }
   }
 
   /// Vibration et son à chaque vitesse ; vibration forte en butée.
