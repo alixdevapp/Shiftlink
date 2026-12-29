@@ -17,6 +17,42 @@ import 'workout.dart';
 
 enum TrainerMode { none, simulation, erg }
 
+/// Terrain libre : pente (%) et vent (km/h, positif = de face) réglés à la main.
+class Terrain {
+  final double grade;
+  final double windKmh;
+  const Terrain({this.grade = 0, this.windKmh = 0});
+
+  static const minGrade = -10.0;
+  static const maxGrade = 20.0;
+  static const gradeStep = 0.5;
+  static const maxWindKmh = 40.0;
+  static const windStep = 5.0;
+
+  /// Vent en m/s, comme le demande le trainer.
+  double get windMs => windKmh / 3.6;
+
+  /// Pente suivante ([sign] = +1 ou −1), par pas de 0,5 %, dans les bornes.
+  Terrain stepGrade(int sign) => Terrain(
+    grade: (((grade / gradeStep).round() + sign.sign) * gradeStep).clamp(minGrade, maxGrade),
+    windKmh: windKmh,
+  );
+
+  /// Vent suivant ([sign] = +1 : plus de face, −1 : plus de dos), par pas de 5 km/h.
+  Terrain stepWind(int sign) => Terrain(
+    grade: grade,
+    windKmh: (((windKmh / windStep).round() + sign.sign) * windStep).clamp(-maxWindKmh, maxWindKmh),
+  );
+
+  String describe() => 'pente ${grade.toStringAsFixed(1)} %, vent ${windKmh.round()} km/h';
+
+  @override
+  bool operator ==(Object other) => other is Terrain && other.grade == grade && other.windKmh == windKmh;
+
+  @override
+  int get hashCode => Object.hash(grade, windKmh);
+}
+
 class StaircaseState {
   final int step;
   final int steps;
@@ -69,7 +105,7 @@ class VirtualShiftingProxy {
 
   /// Simple relais (l'appli pilote le trainer sans vitesses ShiftLink). Pendant un
   /// parcours ShiftLink, il n'y a pas d'appli : les vitesses ShiftLink servent toujours.
-  bool get _relay => gears.config.relay && routeRun.value == null;
+  bool get _relay => gears.config.relay && routeRun.value == null && terrain.value == null;
 
   SimulationParams _capped(SimulationParams s) {
     final m = maxGrade;
@@ -266,13 +302,19 @@ class VirtualShiftingProxy {
   void checkPowerLockAt(DateTime now) => _watchPowerLock(data.value, now: now);
 
   /// Mode de pilotage réellement utilisé.
-  String get control => gears.config.control == 'auto' ? trainer.caps.value.bestControl : gears.config.control;
+  String get control {
+    // Mode Zone : ShiftLink impose les watts de la route, bornés, si le trainer accepte l'ERG.
+    if (gears.config.zone && trainer.caps.value.power) return 'power';
+    return gears.config.control == 'auto' ? trainer.caps.value.bestControl : gears.config.control;
+  }
 
   void _sendPower({bool force = false}) {
     final sim = _lastSim;
     if (sim == null) return;
     final rpm = cadence ?? 0;
-    final watts = (rpm < 20 ? 0 : gears.roadPower(_capped(sim), rpm)).round().clamp(0, maxWatts ?? 1500);
+    final road = (rpm < 20 ? 0 : gears.roadPower(_capped(sim), rpm)).round();
+    // En zone, la borne basse ne s'applique qu'en pédalant (pas de mur à l'arrêt).
+    final watts = (rpm < 20 ? 0 : gears.config.zoneClamp(road)).clamp(0, maxWatts ?? 1500);
     final now = DateTime.now();
     final last = _lastPower;
     if (!force && last != null && (watts - last).abs() < 3 && now.difference(_lastPowerAt).inSeconds < 2) return;
@@ -289,6 +331,7 @@ class VirtualShiftingProxy {
     // L'appli reprend la main : la séance sans appli s'arrête.
     if (workout.value != null && (op == Ftms.opSetSimulation || op == Ftms.opSetTargetPower)) stopWorkout();
     if (routeRun.value != null && (op == Ftms.opSetSimulation || op == Ftms.opSetTargetPower)) stopRoute();
+    if (terrain.value != null && (op == Ftms.opSetSimulation || op == Ftms.opSetTargetPower)) stopTerrain();
     switch (op) {
       case Ftms.opRequestControl:
       case Ftms.opReset:
@@ -432,6 +475,45 @@ class VirtualShiftingProxy {
     return true;
   }
 
+  /// Terrain libre lancé depuis l'onglet Séances : pente et vent réglés à la main,
+  /// les vitesses de ShiftLink font le reste (null : arrêté).
+  final ValueNotifier<Terrain?> terrain = ValueNotifier(null);
+
+  bool startTerrain(Terrain t) {
+    if (!canRunAlone) return false;
+    stopFixedErg();
+    stopStaircase();
+    stopWorkout();
+    stopRoute();
+    mode = TrainerMode.simulation;
+    _setTerrain(t);
+    log('Terrain libre : ${t.describe()}');
+    return true;
+  }
+
+  /// Change la pente ou le vent du terrain libre en cours.
+  void setTerrain(Terrain t) {
+    if (terrain.value == null) return;
+    _setTerrain(t);
+  }
+
+  void _setTerrain(Terrain t) {
+    terrain.value = t;
+    _lastSim = SimulationParams(t.windMs, t.grade, 0.004, 0.51);
+    appGrade.value = t.grade;
+    _applySimulation(); // nouvelle pente : comme si l'appli l'envoyait
+  }
+
+  void stopTerrain() {
+    if (terrain.value == null) return;
+    terrain.value = null;
+    if (appClient == null) {
+      mode = TrainerMode.none;
+      appGrade.value = null;
+      sendToTrainer(Ftms.simulation(gradePercent: 0));
+    }
+  }
+
   /// Dernière puissance ERG demandée (pour reprendre là où on en était).
   int? lastErgTarget;
 
@@ -442,6 +524,7 @@ class VirtualShiftingProxy {
 
   bool startFixedErg(int watts) {
     if (!canRunAlone) return false;
+    stopTerrain();
     stopWorkout();
     stopStaircase();
     stopRoute();
@@ -514,6 +597,7 @@ class VirtualShiftingProxy {
 
   bool startStaircase({required int startWatts, required int stepWatts, int steps = 5, int minutes = 2}) {
     if (!active || appClient != null) return false;
+    stopTerrain();
     stopFixedErg();
     stopWorkout();
     stopStaircase();
@@ -602,6 +686,7 @@ class VirtualShiftingProxy {
 
   bool startWorkout(Workout w, {required int ftp, int hrMax = 190}) {
     if (!canRunAlone || w.steps.isEmpty) return false;
+    stopTerrain();
     stopFixedErg();
     stopStaircase();
     stopWorkout();
@@ -776,6 +861,7 @@ class VirtualShiftingProxy {
   /// [fromM] : distance de départ sur la trace (reprise, ou départ à un km choisi).
   bool startRoute(GpxRoute r, {double fromM = 0}) {
     if (!canRunAlone || r.length <= 0) return false;
+    stopTerrain();
     stopFixedErg();
     stopStaircase();
     stopWorkout();
@@ -848,7 +934,8 @@ class VirtualShiftingProxy {
       trainer.caps.value.spinDown &&
       workout.value == null &&
       routeRun.value == null &&
-      fixedErg.value == null;
+      fixedErg.value == null &&
+      terrain.value == null;
 
   /// Lance la calibration (« spin down ») : roue libre, puis le trainer guide.
   Future<bool> startCalibration() async {

@@ -8,6 +8,7 @@ import '../controller_manager.dart';
 import '../controllers/driver.dart';
 import '../gestures.dart';
 import '../i18n.dart';
+import '../keymap.dart';
 import 'brand.dart';
 
 class ButtonsPage extends StatefulWidget {
@@ -57,9 +58,16 @@ class _ButtonsPageState extends State<ButtonsPage> {
   bool _isUsed(String id) => _gestures.any((g) => app.keymap.actionFor(driver, id, g) != null);
 
   Future<void> _choose(ControllerButton b, Gesture g) async {
-    final picked = await _pickAction('${b.label} · ${g.label}', app.keymap.actionFor(driver, b.id, g));
+    final picked = await _pickAction(
+      '${b.label} · ${g.label}',
+      app.keymap.actionFor(driver, b.id, g),
+      currentCount: app.keymap.countFor(driver, b.id, g),
+      counts: true,
+      analog: g == Gesture.click && driver.analogButtons.contains(b.id),
+    );
     if (picked == null) return;
     await app.keymap.set(driver, b.id, g, picked.$1);
+    await app.keymap.setCount(driver, b.id, g, picked.$2);
     setState(() {});
   }
 
@@ -80,10 +88,19 @@ class _ButtonsPageState extends State<ButtonsPage> {
     if (pair != null) await _chooseCombo(pair.$1, pair.$2);
   }
 
-  /// Choix d'une action. Renvoie null si on ferme sans choisir, (null,) pour « Rien ».
-  Future<(ShiftAction?,)?> _pickAction(String title, ShiftAction? current) {
-    final supported = app.supportedActions;
-    return showModalBottomSheet<(ShiftAction?,)>(
+  /// Choix d'une action. Renvoie null si on ferme sans choisir, (null, 1) pour « Rien ».
+  /// Avec [counts], « Plus dur » et « Plus facile » proposent aussi 1 à 4 vitesses par appui.
+  Future<(ShiftAction?, int)?> _pickAction(
+    String title,
+    ShiftAction? current, {
+    int currentCount = 1,
+    bool counts = false,
+    bool analog = false,
+  }) {
+    // « Regarder sur le côté » suit la course d'une palette : seulement pour elles.
+    final supported = {...app.supportedActions}..removeWhere((a) => a == ShiftAction.lookAround && !analog);
+    bool isShift(ShiftAction a) => a == ShiftAction.shiftUp || a == ShiftAction.shiftDown;
+    return showModalBottomSheet<(ShiftAction?, int)>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -102,7 +119,7 @@ class _ButtonsPageState extends State<ButtonsPage> {
               leading: const Icon(Icons.block),
               title: Text(tr('Rien')),
               trailing: current == null ? const Icon(Icons.check) : null,
-              onTap: () => Navigator.pop(c, (null,)),
+              onTap: () => Navigator.pop(c, (null, 1)),
             ),
             for (final group in ActionGroup.values)
               if (ShiftAction.values.any((a) => a.group == group && supported.contains(a))) ...[
@@ -118,9 +135,26 @@ class _ButtonsPageState extends State<ButtonsPage> {
                     ListTile(
                       leading: Icon(a.icon),
                       title: Text(a.label),
-                      subtitle: a.isPhone ? Text(tr('Demande l’accessibilité ShiftLink')) : null,
+                      subtitle: a.isPhone
+                          ? Text(tr('Demande l’accessibilité ShiftLink'))
+                          : counts && isShift(a)
+                          ? Wrap(
+                              spacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(tr('Vitesses par appui')),
+                                for (var n = 1; n <= Keymap.maxShiftCount; n++)
+                                  ChoiceChip(
+                                    label: Text('×$n'),
+                                    visualDensity: VisualDensity.compact,
+                                    selected: a == current && n == currentCount,
+                                    onSelected: (_) => Navigator.pop(c, (a, n)),
+                                  ),
+                              ],
+                            )
+                          : null,
                       trailing: a == current ? const Icon(Icons.check, color: Brand.orange) : null,
-                      onTap: () => Navigator.pop(c, (a,)),
+                      onTap: () => Navigator.pop(c, (a, a == current ? currentCount : 1)),
                     ),
               ],
             const SizedBox(height: 24),
@@ -173,6 +207,7 @@ class _ButtonsPageState extends State<ButtonsPage> {
                           _GestureRow(
                             gesture: g,
                             action: app.keymap.actionFor(driver, b.id, g),
+                            count: app.keymap.countFor(driver, b.id, g),
                             onTap: () => _choose(b, g),
                           ),
                     ],
@@ -345,8 +380,9 @@ class _ButtonCard extends StatelessWidget {
 class _GestureRow extends StatelessWidget {
   final Gesture gesture;
   final ShiftAction? action;
+  final int count;
   final VoidCallback onTap;
-  const _GestureRow({required this.gesture, required this.action, required this.onTap});
+  const _GestureRow({required this.gesture, required this.action, this.count = 1, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -368,7 +404,7 @@ class _GestureRow extends StatelessWidget {
                   if (action != null) ...[Icon(action!.icon, size: 18), const SizedBox(width: 6)],
                   Flexible(
                     child: Text(
-                      action?.label ?? tr('Rien'),
+                      action == null ? tr('Rien') : (count > 1 ? '${action!.label} ×$count' : action!.label),
                       style: TextStyle(
                         fontWeight: action != null ? FontWeight.w600 : FontWeight.w400,
                         color: action != null ? null : cs.onSurfaceVariant,

@@ -8,7 +8,10 @@
 //   https://github.com/Redback-Operations/redback-smartbike-iot) ;
 // - Elite Rizer : service Elite 347b0001, écriture sur 347b0020,
 //   [0x0a, pente × 10 en int16 petit-boutiste], de −10 à +20 % (description publique
-//   du protocole par OpenBikeControl).
+//   du protocole par OpenBikeControl) ;
+// - Tacx Alpine : service de réglages fe03a000, point de contrôle fe03a00f,
+//   [0x1b, 1 (manuel), pente × 100 en int16 petit-boutiste], de −10 à +25 %
+//   (faits relevés par BikeControl sur un vrai Alpine, sans reprendre son code).
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -35,6 +38,10 @@ List<int> climbGradeCommand(double percent) =>
 
 /// Commande Elite Rizer pour une pente en %.
 List<int> rizerGradeCommand(double percent) => [0x0a, ..._int16le((percent.clamp(-10.0, 20.0) * 10).round())];
+
+/// Commande Tacx Alpine pour une pente en % : toujours en mode manuel (1), sinon le
+/// trainer relié à l'Alpine remet sa propre pente.
+List<int> alpineGradeCommand(double percent) => [0x1b, 0x01, ..._int16le((percent.clamp(-10.0, 25.0) * 100).round())];
 
 /// Décide quoi envoyer : pente arrondie au demi-pourcent, pas deux fois la même,
 /// et retour à plat quand l'appli n'envoie plus de pente.

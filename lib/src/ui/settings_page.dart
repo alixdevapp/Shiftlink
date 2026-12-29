@@ -234,6 +234,14 @@ class SettingsPage extends StatelessWidget {
                     },
                   ),
                 ),
+                SettingRow.toggle(
+                  icon: Icons.straighten_rounded,
+                  color: Tones.blue,
+                  title: tr('Miles'),
+                  subtitle: tr('Vitesse en mph et distances en miles'),
+                  value: app.miles,
+                  onChanged: app.setMiles,
+                ),
                 SettingRow(
                   icon: Icons.dashboard_customize_rounded,
                   color: Tones.orange,

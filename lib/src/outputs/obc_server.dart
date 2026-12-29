@@ -41,6 +41,33 @@ class ObcProtocol {
     return utf8.decode(data.sublist(3, end), allowMalformed: true);
   }
 
+  /// Boutons que l'appli dit gérer dans son message « infos appli »
+  /// ([0x04, 0x01, long., id…, long., version…, nombre, boutons…]), ou null.
+  /// Une liste vide veut dire « tous ».
+  static List<int>? appButtons(List<int> data) {
+    if (appId(data) == null) return null;
+    var i = 3 + data[2];
+    if (i >= data.length) return null;
+    i += 1 + data[i]; // version
+    if (i >= data.length) return null;
+    final count = data[i];
+    if (i + 1 + count > data.length) return null;
+    return data.sublist(i + 1, i + 1 + count);
+  }
+
+  /// Bouton analogique « regarder sur le côté » : une valeur, jamais un appui.
+  static const int lookAround = 0x1C;
+  static const int lookCenter = 0x80;
+
+  /// Valeur 0x1C pour [amount] de −1 (tout à gauche) à +1 (tout à droite) :
+  /// 0x80 + 126 × amount, entre 0x02 et 0xFE (0x01 et 0xFF sont réservés).
+  static int lookValue(double amount) =>
+      (lookCenter + (amount.clamp(-1.0, 1.0) * 126).round()).clamp(0x02, 0xFE);
+
+  /// Où regarder avec plusieurs palettes, chacune de −1 (gauche) à +1 (droite) :
+  /// leur somme, entre −1 et +1.
+  static double lookAmount(Iterable<double> amounts) => amounts.fold(0.0, (a, b) => a + b).clamp(-1.0, 1.0);
+
   /// Nom lisible d'une appli à partir de son identifiant (« incyclist » → « Incyclist »).
   static String appName(String id) {
     final key = id.toLowerCase().replaceAll(RegExp(r'[\s_.-]+'), '');
@@ -170,6 +197,7 @@ class ObcServer {
   void _bleChanged(String? name) {
     if (name == bleClient.value) return;
     bleClient.value = name;
+    _forgetApp();
     if (name == null) {
       if (!_server.hasClient) connectedApp.value = null;
       log('Appli OpenBikeControl (Bluetooth) déconnectée');
@@ -223,7 +251,14 @@ class ObcServer {
     isStarted.value = true;
   }
 
+  /// Nouvelle appli ou appli partie : elle redira ce qu'elle gère.
+  void _forgetApp() {
+    appButtons = null;
+    _lastLook = null;
+  }
+
   void _clientChanged(String? address) {
+    _forgetApp();
     if (address == null) {
       if (bleClient.value == null) connectedApp.value = null;
       log('Appli OpenBikeControl déconnectée');
@@ -238,9 +273,28 @@ class ObcServer {
     if (data[0] == ObcProtocol.msgHaptic) onHaptic?.call(data.length > 1 ? data[1] : 1);
     final id = ObcProtocol.appId(data);
     if (id != null) {
+      appButtons = ObcProtocol.appButtons(data);
       connectedApp.value = ObcProtocol.appName(id);
       log('Appli OpenBikeControl : $id');
     }
+  }
+
+  /// Boutons que l'appli connectée dit gérer (null : elle ne l'a pas dit).
+  List<int>? appButtons;
+
+  /// L'appli a demandé « regarder sur le côté » (0x1C) : seulement si elle le liste.
+  bool get wantsLookAround => isConnected && (appButtons?.contains(ObcProtocol.lookAround) ?? false);
+
+  int? _lastLook;
+
+  /// Envoie où regarder, de −1 (gauche) à +1 (droite). Pas deux fois la même valeur.
+  bool lookAround(double amount) {
+    if (!wantsLookAround) return false;
+    final v = ObcProtocol.lookValue(amount);
+    if (v == _lastLook) return true;
+    _lastLook = v;
+    _send(Uint8List.fromList([ObcProtocol.msgButtonState, ObcProtocol.lookAround, v]));
+    return true;
   }
 
   /// Bouton de l'action [action] : [pressed] true = appui, false = relâchement,

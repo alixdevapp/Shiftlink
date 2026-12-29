@@ -117,6 +117,17 @@ bool _sameTeeth(List<int> a, List<int> b) {
   return true;
 }
 
+/// Plateau du milieu suivant ([sign] = +1 ou −1) : de « aucun » (0) au petit plateau + 1,
+/// puis dent par dent jusqu'au grand plateau − 1.
+int nextMidRing(ShiftingConfig c, int sign) {
+  final low = c.smallRing + 1;
+  final high = c.ring - 1;
+  if (low > high) return 0;
+  final now = c.tripleRing ? c.midRing : 0;
+  if (sign > 0) return now == 0 ? low : (now + 1).clamp(low, high);
+  return now <= low ? 0 : now - 1;
+}
+
 /// Réglages des vitesses virtuelles.
 class ShiftingConfig {
   final String presetId;
@@ -167,6 +178,36 @@ class ShiftingConfig {
   static int ergPresetStep(int watts, int sign) =>
       (sign > 0 ? (watts ~/ 10 + 1) * 10 : ((watts - 1) ~/ 10) * 10).clamp(minErgPreset, maxErgPreset);
 
+  /// Cibles ERG en % de la FTP au lieu de watts fixes (elles suivent la FTP du cycliste).
+  final bool ergInPercent;
+  final int ergPct1;
+  final int ergPct2;
+  static const minErgPct = 30;
+  static const maxErgPct = 200;
+
+  /// Pourcentage suivant ([sign] = +1 ou −1) : par pas de 5 %, dans les bornes.
+  static int ergPctStep(int pct, int sign) =>
+      (sign > 0 ? (pct ~/ 5 + 1) * 5 : ((pct - 1) ~/ 5) * 5).clamp(minErgPct, maxErgPct);
+
+  /// Watts de la cible ERG 1 ou 2 ([which]) pour cette [ftp].
+  int ergPresetWatts(int which, int ftp) {
+    if (!ergInPercent) return which == 1 ? ergPreset1 : ergPreset2;
+    final pct = which == 1 ? ergPct1 : ergPct2;
+    return (pct * ftp / 100).round().clamp(minErgPreset, maxErgPreset);
+  }
+
+  /// Mode Zone : la sensation de la route (pente et vitesses), mais jamais sous [zoneMin]
+  /// ni au-dessus de [zoneMax] watts. ShiftLink calcule les watts de la route et les
+  /// impose au trainer dans ces bornes.
+  final bool zone;
+  final int zoneMin;
+  final int zoneMax;
+  static const minZoneWatts = 50;
+  static const maxZoneWatts = 1000;
+
+  /// Watts de la route ramenés dans la zone (sans zone : inchangés).
+  int zoneClamp(int watts) => zone ? watts.clamp(zoneMin, zoneMax) : watts;
+
   /// ERG manuel (sans appli) : départ à la dernière cible ('last') ou à la puissance actuelle ('current').
   final String ergStart;
 
@@ -178,6 +219,26 @@ class ShiftingConfig {
 
   /// Power Lock : se relâche quand on arrête de pédaler.
   final bool powerLockRelease;
+
+  /// Plateau du milieu d'un triple plateau (0 = pas de triple). Compte seulement avec le
+  /// double plateau allumé et entre le petit et le grand plateau.
+  final int midRing;
+
+  /// Triple plateau utilisable.
+  bool get tripleRing => doubleRing && smallRing > 0 && midRing > smallRing && midRing < ring;
+
+  /// Circonférence de la roue simulée, en mm (2105 = 700×25C, la valeur d’avant).
+  final int wheelMm;
+  static const defaultWheelMm = 2105;
+  static const minWheelMm = 1800;
+  static const maxWheelMm = 2400;
+
+  /// Circonférence de la roue, en mètres.
+  double get wheelMeters => wheelMm / 1000;
+
+  /// Circonférence suivante ([sign] = +1 ou −1), par pas de 5 mm, dans les bornes.
+  static int wheelStep(int mm, int sign) =>
+      (sign > 0 ? (mm ~/ 5 + 1) * 5 : ((mm - 1) ~/ 5) * 5).clamp(minWheelMm, maxWheelMm);
 
   const ShiftingConfig({
     this.presetId = 'classic',
@@ -202,10 +263,17 @@ class ShiftingConfig {
     this.sound = false,
     this.infinite = false,
     this.powerLockRelease = true,
+    this.wheelMm = defaultWheelMm,
+    this.midRing = 0,
+    this.ergInPercent = false,
+    this.ergPct1 = 105,
+    this.ergPct2 = 55,
+    this.zone = false,
+    this.zoneMin = 120,
+    this.zoneMax = 250,
   });
 
   static const referenceKg = 85.0;
-  static const wheelMeters = 2.105; // 700×28C
 
   static const maxGears = 30;
   static const controls = {'auto': 'Auto', 'grade': 'Pente', 'power': 'Puissance', 'resistance': 'Résistance'};
@@ -257,6 +325,14 @@ class ShiftingConfig {
     bool? sound,
     bool? infinite,
     bool? powerLockRelease,
+    int? wheelMm,
+    int? midRing,
+    bool? ergInPercent,
+    int? ergPct1,
+    int? ergPct2,
+    bool? zone,
+    int? zoneMin,
+    int? zoneMax,
   }) => ShiftingConfig(
     presetId: presetId ?? this.presetId,
     cogs: cogs ?? this.cogs,
@@ -280,7 +356,22 @@ class ShiftingConfig {
     sound: sound ?? this.sound,
     infinite: infinite ?? this.infinite,
     powerLockRelease: powerLockRelease ?? this.powerLockRelease,
+    wheelMm: (wheelMm ?? this.wheelMm).clamp(minWheelMm, maxWheelMm),
+    midRing: midRing ?? this.midRing,
+    ergInPercent: ergInPercent ?? this.ergInPercent,
+    ergPct1: (ergPct1 ?? this.ergPct1).clamp(minErgPct, maxErgPct),
+    ergPct2: (ergPct2 ?? this.ergPct2).clamp(minErgPct, maxErgPct),
+    zone: zone ?? this.zone,
+    zoneMin: _zoneBounds(zoneMin ?? this.zoneMin, zoneMax ?? this.zoneMax).$1,
+    zoneMax: _zoneBounds(zoneMin ?? this.zoneMin, zoneMax ?? this.zoneMax).$2,
   );
+
+  /// Bornes de la zone dans les limites, avec au moins 10 W d'écart (le bas cède au haut).
+  static (int, int) _zoneBounds(int low, int high) {
+    final hi = high.clamp(minZoneWatts + 10, maxZoneWatts);
+    final lo = low.clamp(minZoneWatts, hi - 10);
+    return (lo, hi);
+  }
 
   Map<String, Object> toJson() => {
     'presetId': presetId,
@@ -305,6 +396,14 @@ class ShiftingConfig {
     'sound': sound,
     'infinite': infinite,
     'powerLockRelease': powerLockRelease,
+    'wheelMm': wheelMm,
+    'midRing': midRing,
+    'ergInPercent': ergInPercent,
+    'ergPct1': ergPct1,
+    'ergPct2': ergPct2,
+    'zone': zone,
+    'zoneMin': zoneMin,
+    'zoneMax': zoneMax,
   };
 
   String encode() => jsonEncode(toJson());
@@ -341,6 +440,14 @@ class ShiftingConfig {
         sound: m['sound'] as bool? ?? d.sound,
         infinite: m['infinite'] as bool? ?? d.infinite,
         powerLockRelease: m['powerLockRelease'] as bool? ?? d.powerLockRelease,
+        wheelMm: m['wheelMm'] is int ? (m['wheelMm'] as int).clamp(minWheelMm, maxWheelMm) : d.wheelMm,
+        midRing: m['midRing'] is int ? (m['midRing'] as int).clamp(0, 99) : d.midRing,
+        ergInPercent: m['ergInPercent'] as bool? ?? d.ergInPercent,
+        ergPct1: m['ergPct1'] is int ? (m['ergPct1'] as int).clamp(minErgPct, maxErgPct) : d.ergPct1,
+        ergPct2: m['ergPct2'] is int ? (m['ergPct2'] as int).clamp(minErgPct, maxErgPct) : d.ergPct2,
+        zone: m['zone'] as bool? ?? d.zone,
+        zoneMin: _zoneBounds(m['zoneMin'] as int? ?? d.zoneMin, m['zoneMax'] as int? ?? d.zoneMax).$1,
+        zoneMax: _zoneBounds(m['zoneMin'] as int? ?? d.zoneMin, m['zoneMax'] as int? ?? d.zoneMax).$2,
       );
     } catch (_) {
       return const ShiftingConfig();
@@ -360,6 +467,12 @@ class VirtualGears {
 
   /// Sur le petit plateau (double plateau).
   bool smallRing = false;
+
+  /// Sur le plateau du milieu (triple plateau).
+  bool midRing = false;
+
+  /// Triple plateau : « Changer de plateau » descend vers le petit, puis remonte.
+  bool _ringGoingDown = true;
 
   double? _smoothedGrade;
 
@@ -389,6 +502,7 @@ class VirtualGears {
     final before = gearRatio();
     _config = c;
     if (!c.doubleRing) smallRing = false;
+    if (!c.tripleRing) midRing = false;
     if (!c.infinite) extraGrade = 0;
     gear = _gearForAbsolute(before);
   }
@@ -397,7 +511,9 @@ class VirtualGears {
 
   double get realRatio => _config.realRing / _config.realCog;
 
-  int get currentRing => _config.doubleRing && smallRing ? _config.smallRing : _config.ring;
+  int get currentRing => _config.tripleRing && midRing
+      ? _config.midRing
+      : (_config.doubleRing && smallRing ? _config.smallRing : _config.ring);
 
   /// Nombre de dents du pignon de la vitesse [g], ou null en mode régulier.
   int? cog([int? g]) => _config.classic || _config.custom ? null : _config.cogs[(g ?? gear).clamp(1, count) - 1];
@@ -407,7 +523,7 @@ class VirtualGears {
     final i = (g ?? gear).clamp(1, count);
     if (_config.custom) {
       final r = _config.ratios[i - 1];
-      return _config.doubleRing && smallRing && _config.ring > 0 ? r * _config.smallRing / _config.ring : r;
+      return _config.ring > 0 && currentRing != _config.ring ? r * currentRing / _config.ring : r;
     }
     if (_config.classic) {
       if (count == 1) return realRatio;
@@ -421,7 +537,10 @@ class VirtualGears {
   double ratio([int? g]) => gearRatio(g) / realRatio * offsetFactor;
 
   /// Développement (mètres par tour de pédale).
-  double development([int? g]) => gearRatio(g) * ShiftingConfig.wheelMeters * offsetFactor;
+  double development([int? g]) => gearRatio(g) * _config.wheelMeters * offsetFactor;
+
+  /// Circonférence de la roue simulée, en mètres.
+  double get wheelMeters => _config.wheelMeters;
 
   /// Vitesse où le rapport vaut 1.
   int get neutralGear => _gearForAbsolute(realRatio);
@@ -455,10 +574,26 @@ class VirtualGears {
     return true;
   }
 
-  /// Passe d'un plateau à l'autre. Renvoie false sans double plateau.
+  /// Passe d'un plateau à l'autre. Renvoie false sans double plateau. Avec un triple
+  /// plateau : grand → milieu → petit → milieu → grand.
   bool frontShift() {
     if (!_config.doubleRing || _config.smallRing <= 0 || _config.smallRing >= _config.ring) return false;
-    smallRing = !smallRing;
+    if (!_config.tripleRing) {
+      midRing = false;
+      smallRing = !smallRing;
+      return true;
+    }
+    if (midRing) {
+      midRing = false;
+      smallRing = _ringGoingDown;
+    } else if (smallRing) {
+      smallRing = false;
+      midRing = true;
+      _ringGoingDown = false;
+    } else {
+      midRing = true;
+      _ringGoingDown = true;
+    }
     return true;
   }
 
@@ -476,10 +611,12 @@ class VirtualGears {
 
   /// Braquets de toutes les vitesses actuelles, pour les personnaliser.
   List<double> get allRatios {
-    final keep = smallRing;
+    final keep = (smallRing, midRing);
     smallRing = false;
+    midRing = false;
     final out = [for (var i = 1; i <= count; i++) double.parse(gearRatio(i).toStringAsFixed(2))];
-    smallRing = keep;
+    smallRing = keep.$1;
+    midRing = keep.$2;
     return out;
   }
 

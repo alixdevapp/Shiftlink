@@ -27,7 +27,7 @@ class Keymap {
     }
   }
 
-  static String buttonKey(ControllerDriver d, String buttonId) => '${d.typeId}/$buttonId';
+  static String buttonKey(ControllerDriver d, String buttonId) => '${d.keymapId}/$buttonId';
 
   /// Action d'un geste, ou null (rien). Sans réglage : valeur par défaut de la manette.
   ShiftAction? actionFor(ControllerDriver d, String buttonId, Gesture g) {
@@ -52,7 +52,7 @@ class Keymap {
 
   /// Combinaisons réglées pour cette manette : identifiant « a&b » vers action.
   Map<String, ShiftAction> combos(ControllerDriver d) {
-    final prefix = '${d.typeId}/';
+    final prefix = '${d.keymapId}/';
     return {
       for (final e in _data.entries)
         if (e.key.startsWith(prefix) && GestureEngine.isCombo(e.key))
@@ -75,7 +75,44 @@ class Keymap {
     await _save();
   }
 
-  bool isCustom(ControllerDriver d) => _data.keys.any((k) => k.startsWith('${d.typeId}/'));
+  /// Vitesses passées d'un coup par ce geste (1 à 4) quand son action est « Plus dur » ou
+  /// « Plus facile ». 1 pour toute autre action ou sans réglage.
+  int countFor(ControllerDriver d, String buttonId, Gesture g) {
+    final a = actionFor(d, buttonId, g);
+    if (a != ShiftAction.shiftUp && a != ShiftAction.shiftDown) return 1;
+    final n = int.tryParse(_data[buttonKey(d, buttonId)]?['${g.name}$_countSuffix'] ?? '');
+    return n == null ? 1 : n.clamp(1, maxShiftCount);
+  }
+
+  static const maxShiftCount = 4;
+  static const _countSuffix = '#n';
+
+  /// Règle le nombre de vitesses par appui (1 efface le réglage).
+  Future<void> setCount(ControllerDriver d, String buttonId, Gesture g, int count) async {
+    final key = '${g.name}$_countSuffix';
+    final n = count.clamp(1, maxShiftCount);
+    if (n == 1) {
+      _data[buttonKey(d, buttonId)]?.remove(key);
+    } else {
+      (_data[buttonKey(d, buttonId)] ??= {})[key] = '$n';
+    }
+    await _save();
+  }
+
+  bool isCustom(ControllerDriver d) => _data.keys.any((k) => k.startsWith('${d.keymapId}/'));
+
+  /// Recopie les réglages du modèle [d] vers ceux de l'appareil [scope], s'il n'en a pas encore.
+  Future<void> copyToScope(ControllerDriver d, String scope) async {
+    final from = '${d.typeId}/';
+    final to = '${d.typeId}@$scope/';
+    if (_data.keys.any((k) => k.startsWith(to))) return;
+    final copied = {
+      for (final e in _data.entries)
+        if (e.key.startsWith(from)) '$to${e.key.substring(from.length)}': Map<String, String>.of(e.value),
+    };
+    _data.addAll(copied);
+    await _save();
+  }
 
   Future<void> set(ControllerDriver d, String buttonId, Gesture g, ShiftAction? a) async {
     (_data[buttonKey(d, buttonId)] ??= {})[g.name] = a?.name ?? 'none';
@@ -83,7 +120,7 @@ class Keymap {
   }
 
   Future<void> reset(ControllerDriver d) async {
-    _data.removeWhere((k, _) => k.startsWith('${d.typeId}/'));
+    _data.removeWhere((k, _) => k.startsWith('${d.keymapId}/'));
     await _save();
   }
 

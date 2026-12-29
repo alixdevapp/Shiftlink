@@ -17,6 +17,7 @@ import '../riders.dart';
 import '../trainer/route.dart';
 import '../trainer/workout.dart';
 import '../training_plans.dart';
+import '../units.dart';
 import 'brand.dart';
 import 'ride_page.dart' show RecordBar;
 import 'rides_page.dart';
@@ -487,7 +488,7 @@ String hudFieldLabel(String f) => switch (f) {
   'cadence' => tr('Cadence'),
   'erg' => tr('Cible ERG'),
   'ratio' => tr('Braquet'),
-  'speed' => tr('Vitesse (km/h)'),
+  'speed' => tr('Vitesse ({0})', [speedUnit]),
   'hr' => tr('Cardio'),
   _ => f,
 };
@@ -729,11 +730,19 @@ class WorkoutsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([app, app.healthListenable, app.proxy.fixedErg, app.proxy.routeRun, app.proxy.data]),
+      listenable: Listenable.merge([
+        app,
+        app.healthListenable,
+        app.proxy.fixedErg,
+        app.proxy.routeRun,
+        app.proxy.terrain,
+        app.proxy.data,
+      ]),
       builder: (context, _) {
         final running = app.proxy.workout.value != null;
         final ergRunning = app.proxy.fixedErg.value != null;
         final routeRunning = app.proxy.routeRun.value != null;
+        final terrainRunning = app.proxy.terrain.value != null;
         final can = app.proxy.canRunAlone;
         final cs = Theme.of(context).colorScheme;
         return ListView(
@@ -749,6 +758,14 @@ class WorkoutsTab extends StatelessWidget {
               _RecordCard(app: app),
             ] else if (ergRunning) ...[
               FixedErgCard(app: app),
+              const SizedBox(height: 12),
+              _LiveMetrics(app: app),
+              const SizedBox(height: 12),
+              _RecordCard(app: app),
+            ] else if (terrainRunning) ...[
+              TerrainCard(app: app),
+              const SizedBox(height: 12),
+              RouteGears(app: app),
               const SizedBox(height: 12),
               _LiveMetrics(app: app),
               const SizedBox(height: 12),
@@ -777,6 +794,8 @@ class WorkoutsTab extends StatelessWidget {
               TrainerForWorkoutCard(app: app),
               const SizedBox(height: 12),
               FixedErgCard(app: app),
+              const SizedBox(height: 12),
+              TerrainCard(app: app),
               const SizedBox(height: 16),
               _PlanCard(app: app, onStart: (w) => _start(context, w)),
               Row(
@@ -915,7 +934,7 @@ class WorkoutsTab extends StatelessWidget {
                         subtitle: Text(
                           app.routeResumeAt(r) == null
                               ? r.subtitle
-                              : '${r.subtitle}\n${tr('Arrêté au km {0}', [(app.routeResumeAt(r)! / 1000).toStringAsFixed(1).replaceAll('.', ',')])}',
+                              : '${r.subtitle}\n${tr('Arrêté à {0}', [distanceText(app.routeResumeAt(r)!)])}',
                         ),
                         onTap: can ? () => _startRoute(context, r) : null,
                         trailing: IconButton(
@@ -1171,7 +1190,7 @@ class RouteStartDialog extends StatefulWidget {
 class _RouteStartDialogState extends State<RouteStartDialog> {
   late double _from = widget.resumeAt ?? 0;
 
-  static String _km(double m) => (m / 1000).toStringAsFixed(1).replaceAll('.', ',');
+  static String _km(double m) => distanceText(m);
 
   @override
   Widget build(BuildContext context) {
@@ -1189,7 +1208,7 @@ class _RouteStartDialogState extends State<RouteStartDialog> {
           children: [
             Text(
               tr(
-                '{0} km, {1} m de D+. Le trainer suivra la pente du parcours tant que tu pédales. Les vitesses marchent comme en simulation.',
+                '{0}, {1} m de D+. Le trainer suivra la pente du parcours tant que tu pédales. Les vitesses marchent comme en simulation.',
                 [_km(r.length), r.climbing.round()],
               ),
             ),
@@ -1198,15 +1217,15 @@ class _RouteStartDialogState extends State<RouteStartDialog> {
               Text(
                 _from <= 0
                     ? tr('Départ : au début')
-                    : tr('Départ : km {0} (reste {1} km)', [_km(_from), _km(r.length - _from)]),
+                    : tr('Départ : {0} (reste {1})', [_km(_from), _km(r.length - _from)]),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               Slider(
                 value: _from.clamp(0, maxStart),
                 max: maxStart,
                 divisions: (maxStart / 100).round(),
-                label: tr('km {0}', [_km(_from)]),
-                semanticFormatterCallback: (v) => tr('km {0}', [_km(v)]),
+                label: _km(_from),
+                semanticFormatterCallback: _km,
                 onChanged: (v) => setState(() => _from = (v / 100).round() * 100.0),
               ),
               Wrap(
@@ -1214,7 +1233,7 @@ class _RouteStartDialogState extends State<RouteStartDialog> {
                 children: [
                   if (resume != null)
                     ChoiceChip(
-                      label: Text(tr('Reprendre au km {0}', [_km(resume)])),
+                      label: Text(tr('Reprendre à {0}', [_km(resume)])),
                       selected: _from == resume,
                       onSelected: (_) => setState(() => _from = resume),
                     ),
@@ -1370,7 +1389,7 @@ class RouteCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '${(done / 1000).toStringAsFixed(1).replaceAll('.', ',')} / ${(total / 1000).toStringAsFixed(1).replaceAll('.', ',')} km',
+                  '${distanceNumber(done)} / ${distanceText(total)}',
                   style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
                 Text(
@@ -1929,7 +1948,7 @@ class _NextClimbChip extends StatelessWidget {
     final climb = route.nextClimb(distance);
     if (climb == null) return const SizedBox.shrink();
     final (ahead, length, grade) = climb;
-    String m(double v) => v >= 1000 ? '${(v / 1000).toStringAsFixed(1).replaceAll('.', ',')} km' : '${v.round()} m';
+    String m(double v) => v >= 1000 ? distanceText(v) : '${v.round()} m';
     return Padding(
       padding: const EdgeInsets.only(right: 4),
       child: Row(
@@ -2247,7 +2266,7 @@ class _RouteBigStats extends StatelessWidget {
       lastEl = p.elevation;
     }
 
-    String km(double m) => (m / 1000).toStringAsFixed(1).replaceAll('.', ',');
+    String km(double m) => distanceNumber(m);
     String mm(int s) {
       final h = s ~/ 3600, m = (s % 3600) ~/ 60, ss = s % 60;
       if (h > 0) return '$h:${m.toString().padLeft(2, '0')}';
@@ -2267,10 +2286,10 @@ class _RouteBigStats extends StatelessWidget {
     );
 
     final tiles = <Widget>[
-      tile('${km(done)} / ${km(total)}', tr('km')),
+      tile('${km(done)} / ${km(total)}', distanceUnit),
       tile(mm(elapsed), tr('temps')),
-      tile(kmh.toStringAsFixed(1).replaceAll('.', ','), tr('km/h')),
-      tile(avgKmh.toStringAsFixed(1).replaceAll('.', ','), tr('moy. km/h')),
+      tile(speedNumber(kmh), speedUnit),
+      tile(speedNumber(avgKmh), tr('moy. {0}', [speedUnit])),
       tile('${climbed.round()} / ${remainingClimb.round()}', tr('D+ fait/reste')),
       tile(run.grade.toStringAsFixed(1).replaceAll('.', ','), tr('pente %')),
       tile(etaS == null ? '–' : mm(etaS.round()), tr('ETA')),

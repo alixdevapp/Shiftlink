@@ -13,6 +13,7 @@ import '../controller_manager.dart' show LinkState;
 import 'dircon.dart';
 import 'fec.dart';
 import 'ftms.dart';
+import 'stall_watch.dart';
 import 'wahoo_cps.dart';
 
 /// Façon de parler au trainer.
@@ -159,6 +160,44 @@ class TrainerClient {
 
   Future<void> _writeChain = Future.value();
 
+  /// Trainer qui se tait en pleine sortie sans se déconnecter : on relance la connexion.
+  final StallWatch _stall = StallWatch();
+  Timer? _stallTimer;
+
+  /// Pour les tests : l'heure utilisée par la surveillance.
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
+
+  /// Une trame de données du trainer : notée pour la surveillance, puis transmise.
+  @visibleForTesting
+  void gotBikeData(Uint8List data) {
+    final d = BikeData.parse(data);
+    _stall.data(moving: (d.cadence ?? 0) > 0 || (d.power ?? 0) > 0, now: clock());
+    onBikeData(data);
+  }
+
+  void _watchStall() {
+    _stall.reset();
+    _stallTimer?.cancel();
+    _stallTimer = Timer.periodic(const Duration(seconds: 5), (_) => checkStall());
+  }
+
+  /// Relance la connexion si le trainer se tait alors que le cycliste pédalait.
+  /// Renvoie true si une reconnexion a été lancée.
+  @visibleForTesting
+  bool checkStall() {
+    if (state.value != LinkState.connected || !_stall.stalled(clock())) return false;
+    _stall.reset();
+    log('Home trainer muet depuis ${StallWatch.silence.inSeconds} s : reconnexion…');
+    final socket = _socket;
+    if (socket != null) {
+      socket.destroy();
+    } else {
+      unawaited(_device?.disconnect().catchError((_) {}));
+    }
+    return true;
+  }
+
   // FE-C
   final FecDecoder _fec = FecDecoder();
 
@@ -300,6 +339,7 @@ class TrainerClient {
       }
       _connected();
       state.value = LinkState.connected;
+      _watchStall();
       final proto = switch (kind.value) {
         TrainerKind.fec => 'FE-C',
         TrainerKind.wahoo => 'ancien protocole Wahoo',
@@ -346,7 +386,7 @@ class TrainerClient {
 
     caps.value = TrainerCaps.parse(await readOpt(_feature), await readOpt(_resistanceRange));
     log('Le trainer accepte : ${caps.value.describe()}');
-    final dataSub = data.onValueReceived.listen((v) => onBikeData(Uint8List.fromList(v)));
+    final dataSub = data.onValueReceived.listen((v) => gotBikeData(Uint8List.fromList(v)));
     device.cancelWhenDisconnected(dataSub);
     await data.setNotifyValue(true);
     final cpSub = cp.onValueReceived.listen(_onResponse);
@@ -373,7 +413,7 @@ class TrainerClient {
     if (rx == null || tx == null) throw Exception('caractéristiques FE-C manquantes');
     caps.value = const TrainerCaps();
     final sub = rx.onValueReceived.listen((v) {
-      if (_fec.add(v)) onBikeData(_fec.bikeData);
+      if (_fec.add(v)) gotBikeData(_fec.bikeData);
     });
     device.cancelWhenDisconnected(sub);
     await rx.setNotifyValue(true);
@@ -388,7 +428,7 @@ class TrainerClient {
     // Puissance imposée, pente et résistance : oui ; pas de calibration depuis ShiftLink.
     caps.value = const TrainerCaps();
     final sub = data.onValueReceived.listen((v) {
-      if (_cps.add(v)) onBikeData(_cps.bikeData);
+      if (_cps.add(v)) gotBikeData(_cps.bikeData);
     });
     device.cancelWhenDisconnected(sub);
     await data.setNotifyValue(true);
@@ -437,7 +477,7 @@ class TrainerClient {
       final id = Dircon.shortUuid(m.payload);
       if (m.payload.length < 16) return;
       final value = Uint8List.fromList(m.payload.sublist(16));
-      if (id == Ftms.indoorBikeData) onBikeData(value);
+      if (id == Ftms.indoorBikeData) gotBikeData(value);
       if (id == Ftms.controlPoint) _onResponse(value);
       if (id == Ftms.machineStatus) _onStatus(value);
       return;
@@ -490,6 +530,7 @@ class TrainerClient {
       kind.value = TrainerKind.wifi;
       _connected();
       state.value = LinkState.connected;
+      _watchStall();
       await _write(Ftms.requestControl());
       await _write(Ftms.startResume());
       log('Home trainer $label connecté (Wi-Fi)');
@@ -558,6 +599,8 @@ class TrainerClient {
     _socket = null;
     _cp = null;
     _spinTimer?.cancel();
+    _stallTimer?.cancel();
+    _stallTimer = null;
     spinDown.value = null;
     kind.value = null;
     name.value = null;

@@ -7,6 +7,19 @@ import '../net/update_check.dart';
 /// Nouveautés par version, la plus récente en premier.
 List<(String, List<(IconData, String)>)> whatsNew() => [
   (
+    '2.33',
+    [
+      (Icons.landscape_rounded, tr('Terrain libre : choisis la pente et le vent dans Séances, tes vitesses font le reste.')),
+      (Icons.filter_4_rounded, tr('Un bouton peut passer 2, 3 ou 4 vitesses d’un coup (écran des boutons).')),
+      (Icons.edit_rounded, tr('Donne un nom à une manette : deux manettes du même modèle se règlent à part.')),
+      (Icons.straighten_rounded, tr('Miles : vitesses en mph et distances en miles (Réglages).')),
+      (Icons.tune_rounded, tr('Vitesses : roue réglable, triple plateau, cibles ERG en % de ta FTP et mode Zone.')),
+      (Icons.wifi_tethering_rounded, tr('Home trainer muet pendant 15 s : ShiftLink se reconnecte tout seul.')),
+      (Icons.threesixty, tr('Regarder sur le côté avec les palettes Zwift Play et Ride, dans les applis OpenBikeControl qui le gèrent.')),
+      (Icons.pedal_bike_rounded, tr('Nouveau matériel (bêta) : Tacx Alpine (direction et pente) et Wattbike Atom (manettes).')),
+    ],
+  ),
+  (
     '2.32',
     [
       (

@@ -13,7 +13,12 @@ enum LinkState { connecting, connected, disconnected }
 class ConnectedController {
   final BluetoothDevice device;
   final ControllerDriver driver;
-  final String name;
+
+  /// Nom affiché : celui choisi par le cycliste, sinon celui de l'annonce Bluetooth.
+  String name;
+
+  /// Nom de l'annonce Bluetooth.
+  final String advertisedName;
   final ValueNotifier<LinkState> state = ValueNotifier(LinkState.connecting);
 
   /// Batterie (%) et version du firmware, si la manette les donne.
@@ -29,7 +34,7 @@ class ConnectedController {
   /// Endormie pour économiser les piles (fin de séance).
   bool asleep = false;
 
-  ConnectedController(this.device, this.driver, this.name);
+  ConnectedController(this.device, this.driver, this.name) : advertisedName = name;
 
   /// Vraie manette Bluetooth (pas le téléphone ni une télécommande appairée).
   bool get isBluetooth => driver.typeId != 'phoneSteering' && !driver.typeId.startsWith('keys.');

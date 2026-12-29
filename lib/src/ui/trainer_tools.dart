@@ -11,6 +11,7 @@ import '../sensors/bike_sensor.dart';
 import '../sensors/sensor_battery.dart';
 import '../trainer/ftms.dart';
 import '../trainer/proxy.dart';
+import '../units.dart';
 import 'connected_apps_page.dart' show ConnectedAppsPage;
 import 'devices_page.dart' show pickSensor;
 import 'widgets.dart';
@@ -272,7 +273,7 @@ class SpinDownDialog extends StatelessWidget {
             tr('Accélère !'),
             target == null
                 ? tr('Pédale de plus en plus vite, jusqu’à ce que le trainer te dise d’arrêter.')
-                : tr('Monte jusqu’à {0} km/h.', [target.round()]),
+                : tr('Monte jusqu’à {0} {1}.', [speedValue(target).round(), speedUnit]),
           ),
           SpinDownPhase.coast => (
             Icons.do_not_touch_rounded,
@@ -318,7 +319,7 @@ class SpinDownDialog extends StatelessWidget {
                 if (moving && kmh != null) ...[
                   const SizedBox(height: 16),
                   Text(
-                    tr('{0} km/h', [kmh.toStringAsFixed(1).replaceAll('.', ',')]),
+                    speedText(kmh),
                     style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800),
                   ),
                   if (phase == SpinDownPhase.speedUp && target != null) ...[
