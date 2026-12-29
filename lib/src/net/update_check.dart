@@ -17,7 +17,39 @@ class UpdateInfo {
 
   /// Page à ouvrir pour télécharger : l'APK s'il y en a un, sinon la page de la release.
   final String url;
-  const UpdateInfo(this.version, this.url);
+
+  /// Taille de l'APK en octets (0 si inconnue).
+  final int size;
+
+  /// Page de la release sur GitHub (vide si inconnue).
+  final String page;
+
+  /// Nouveautés lues dans les notes de la release (section « What's new », en anglais).
+  final List<String> highlights;
+  const UpdateInfo(this.version, this.url, {this.size = 0, this.page = '', this.highlights = const []});
+}
+
+/// Points de la section « What's new » des notes de release, sans le Markdown (6 au plus).
+List<String> releaseHighlights(String body) {
+  final out = <String>[];
+  var inSection = false;
+  for (final raw in body.split(RegExp(r'\r?\n'))) {
+    final line = raw.trim();
+    if (line.startsWith('#')) {
+      if (inSection) break;
+      inSection = line.toLowerCase().contains('new');
+      continue;
+    }
+    if (!inSection || !RegExp(r'^[-*] ').hasMatch(line)) continue;
+    final text = line
+        .substring(2)
+        .replaceAllMapped(RegExp(r'\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
+        .replaceAll(RegExp(r'[*_`]'), '')
+        .trim();
+    if (text.isNotEmpty) out.add(text);
+    if (out.length == 6) break;
+  }
+  return out;
 }
 
 /// Compare deux versions « 2.12.4 » : négatif si [a] est plus ancienne que [b].
@@ -50,17 +82,28 @@ UpdateInfo? parseLatestRelease(String body, String current) {
   final version = (j['tag_name'] as String).replaceFirst(RegExp(r'^[vV]'), '').trim();
   if (!RegExp(r'^\d+\.\d+').hasMatch(version) || compareVersions(version, current) <= 0) return null;
   String? url;
+  var size = 0;
   if (j['assets'] is List) {
     for (final a in j['assets'] as List) {
       if (a is Map && '${a['name']}'.toLowerCase().endsWith('.apk') && a['browser_download_url'] is String) {
         url = a['browser_download_url'] as String;
+        if (a['size'] is int) size = a['size'] as int;
         break;
       }
     }
   }
   url ??= j['html_url'] is String ? j['html_url'] as String : null;
   if (url == null || !url.startsWith('https://github.com/')) return null;
-  return UpdateInfo(version, url);
+  final page = j['html_url'] is String && (j['html_url'] as String).startsWith('https://github.com/')
+      ? j['html_url'] as String
+      : '';
+  return UpdateInfo(
+    version,
+    url,
+    size: size,
+    page: page,
+    highlights: j['body'] is String ? releaseHighlights(j['body'] as String) : const [],
+  );
 }
 
 /// Demande la dernière release à GitHub. null : pas de nouvelle version, ou pas de réseau.

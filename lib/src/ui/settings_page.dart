@@ -55,14 +55,16 @@ class SettingsPage extends StatelessWidget {
       return;
     }
     final u = await app.checkForUpdate(version, now: true);
+    if (u != null && context.mounted) {
+      await showUpdateSheet(context, app, u, current: version);
+      return;
+    }
     messenger.showSnackBar(
       SnackBar(
         content: Text(
           u == null ? tr('Tu as la dernière version ({0}).', [version]) : tr('ShiftLink {0} est sortie.', [u.version]),
         ),
-        action: u == null
-            ? null
-            : SnackBarAction(label: tr('Mettre à jour'), onPressed: () => runUpdate(context, u)),
+        action: u == null ? null : SnackBarAction(label: tr('Mettre à jour'), onPressed: () => runUpdate(context, u)),
       ),
     );
   }

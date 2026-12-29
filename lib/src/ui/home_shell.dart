@@ -90,13 +90,20 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
     final u = await widget.app.checkForUpdate(version);
     if (u == null || !mounted || widget.app.update.value == null) return;
+    // Fenêtre « Nouvelle version », sauf pendant une sortie ou juste après « Plus tard » :
+    // un simple message en bas de l'écran suffit alors.
+    if (widget.app.shouldShowUpdateSheet(u)) {
+      await showUpdateSheet(context, widget.app, u, current: version);
+      return;
+    }
+    final current = version;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 12),
         content: Text(tr('ShiftLink {0} est sortie.', [u.version])),
         action: SnackBarAction(
-          label: tr('Mettre à jour'),
-          onPressed: () => runUpdate(context, u),
+          label: tr('Voir'),
+          onPressed: () => showUpdateSheet(context, widget.app, u, current: current),
         ),
       ),
     );

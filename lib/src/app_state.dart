@@ -737,7 +737,24 @@ class AppState extends ChangeNotifier {
     return u;
   }
 
-  /// « Plus tard » : ne plus proposer cette version-là.
+  /// « Plus tard » : la fenêtre de mise à jour ne revient pas toute seule avant 3 jours.
+  Future<void> postponeUpdate({DateTime? now}) async {
+    final u = update.value;
+    if (u == null) return;
+    await prefs?.setString('updateLater', '${u.version}|${(now ?? DateTime.now()).millisecondsSinceEpoch}');
+  }
+
+  /// Vrai si la fenêtre de mise à jour peut s'ouvrir toute seule pour [u] : pas pendant
+  /// une sortie enregistrée, ni moins de 3 jours après « Plus tard » pour la même version.
+  bool shouldShowUpdateSheet(UpdateInfo u, {DateTime? now}) {
+    if (ride.recording.value) return false;
+    final later = (prefs?.getString('updateLater') ?? '').split('|');
+    if (later.length != 2 || later[0] != u.version) return true;
+    final at = DateTime.fromMillisecondsSinceEpoch(int.tryParse(later[1]) ?? 0);
+    return (now ?? DateTime.now()).difference(at) >= const Duration(days: 3);
+  }
+
+  /// « Ignorer cette version » : ne plus proposer cette version-là.
   Future<void> skipUpdate() async {
     final u = update.value;
     if (u != null) await prefs?.setString('skippedVersion', u.version);
